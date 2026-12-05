@@ -270,7 +270,7 @@ def main():
         "notificador": counts(n.NOTIFICADOR, 6), "uf": counts(n.UF), "entrada": counts(n.TIPO_ENTRADA_VIGIMED),
         "soc": {k: int(v) for k, v in r.merge(soc_of.rename("SOC"), left_on="PT", right_index=True).drop_duplicates(["IDENTIFICACAO_NOTIFICACAO", "SOC"]).SOC.value_counts().head(12).items()},
         "grave": int(notif_grave.grave.sum()), "fatal": int(notif_grave.fatal.sum()),
-        "top_sinais": [{"drug": x.DRUG, "slug": slug_of[x.DRUG], "pt": x.PT, "n": int(x.a), "prr": round(x.prr, 1), "ic025": round(x.ic025, 3)}
+        "top_sinais": [{"drug": x.DRUG, "slug": slug_of[x.DRUG], "pt": x.PT, "n": int(x.a), "grave": int(x.grave), "prr": round(x.prr, 1), "ic025": round(x.ic025, 3)}
                        for x in top_sinais.itertuples()],
         "validacao": validacao,
     }

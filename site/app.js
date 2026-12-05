@@ -22,6 +22,7 @@ document.getElementById('tema').onclick = () => {
 let IDX, fuse;
 const cache = new Map();
 const charts = [];
+const dataBR = s => new Date(s + 'T12:00').toLocaleDateString('pt-BR');
 const estado = { aba: 'sinais', filtro: 'fortes', ordem: 'graves', soc: '', q: '', limite: 40, ruido: true };
 
 // ---------- transições ----------
@@ -133,14 +134,14 @@ function visaoGeral() {
       <div><b data-contar="${d.N}">0</b><span>notificações analisadas</span></div>
       <div><b data-contar="${d.drugs.length}">0</b><span>medicamentos com dados suficientes</span></div>
       <div><b data-contar="${d.n_sinais}">0</b><span>pares com sinal (Evans)</span></div>
-      <div class="alerta"><b data-contar="${d.n_fortes}">0</b><span>confirmados pelos 3 métodos</span></div>
+      <div class="alerta"><b data-contar="${d.n_fortes}">0</b><span>com concordância 3/3</span></div>
     </div>
   </div>
 
   <section>
     <span class="idx">01 / Sinais</span>
     <h2>Os 10 sinais mais fortes da base.</h2>
-    <p class="mudo">Pares com 10 casos ou mais e confirmados pelos três métodos, ordenados pelo limite inferior do IC bayesiano.</p>
+    <p class="mudo">Pares com 10 casos ou mais e com concordância dos três métodos, ordenados pelo limite inferior do IC bayesiano.</p>
     <div class="painel" style="margin-top:14px">${forest(d.top_sinais.slice(0, 10).map(x => ({ ...x, prr_ic: null, sinal: true, consenso: 3, rotulo: x.drug, sub: x.pt })), { link: true })}</div>
   </section>
 
@@ -156,7 +157,7 @@ function visaoGeral() {
       <div class="painel"><h3>Estado</h3><div class="g"><canvas id="g-uf"></canvas></div></div>
       <div class="painel"><h3>Tipo de entrada no VigiMed</h3><div class="g"><canvas id="g-entrada"></canvas></div></div>
     </div>
-    <p class="mudo" style="margin-top:14px">Dados de ${new Date(d.gerado + 'T12:00').toLocaleDateString('pt-BR')} · ${pct(d.grave, d.N)} das notificações têm ao menos um evento grave e ${fmt(d.fatal)} relatam óbito.</p>
+    <p class="mudo" style="margin-top:14px">Notificações incluídas no VigiMed até ${dataBR(d.cobertura.inclusao_ate)} · gerado em ${dataBR(d.gerado)} · ${pct(d.grave, d.N)} das notificações têm ao menos um evento grave e ${fmt(d.fatal)} relatam óbito.</p>
   </section>`;
 }
 
@@ -298,14 +299,14 @@ async function telaMedicamento(slug) {
       </details>` : ''}
       <p class="resumo">${fortes.length
         ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os mais fortes: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
-        : `Em ${fmt(d.n_drug)} notificações, nenhum evento foi confirmado pelos três métodos.${sinais.length ? ` ${sinais.length} passam só no critério de Evans.` : ''}`}</p>
+        : `Em ${fmt(d.n_drug)} notificações, nenhum evento tem concordância dos três métodos.${sinais.length ? ` ${sinais.length} passam só no critério de Evans.` : ''}`}</p>
       ${d.vigimed ? conciliacao(d) : ''}
     </div>
   </div>
   <div class="kpis">
     <div><b data-contar="${d.n_drug}">0</b><span>notificações citam o medicamento</span></div>
     <div><b data-contar="${ev.length}">0</b><span>tipos de evento analisados</span></div>
-    <div class="alerta"><b data-contar="${fortes.length}">0</b><span>com sinal confirmado</span></div>
+    <div class="alerta"><b data-contar="${fortes.length}">0</b><span>com concordância 3/3</span></div>
     <div><b>${pct(p.grave, d.n_drug)}</b><span>notificações graves</span></div>
     <div><b data-contar="${p.fatal}">0</b><span>com óbito relatado</span></div>
   </div>
@@ -332,9 +333,9 @@ function pintarAba() {
   const socs = [...new Set(estado.d.eventos.map(e => e.soc))].filter(Boolean).sort();
   alvo.innerHTML = `
     <div class="filtros">
-      <button class="chip ${estado.filtro === 'fortes' ? 'on' : ''}" data-f="fortes">Sinais confirmados</button>
+      <button class="chip ${estado.filtro === 'fortes' ? 'on' : ''}" data-f="fortes">Concordância 3/3</button>
       <button class="chip ${estado.filtro === 'sinais' ? 'on' : ''}" data-f="sinais">Incluir sinais fracos</button>
-      <button class="chip ${estado.filtro === 'todos' ? 'on' : ''}" data-f="todos">Todos os eventos</button>
+      <button class="chip ${estado.filtro === 'todos' ? 'on' : ''}" data-f="todos">Todos os pares analisados</button>
       <label class="mudo" style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" id="f-ruido" ${estado.ruido ? 'checked' : ''}> Esconder erros de uso e de produto</label>
       <select id="f-soc" aria-label="Filtrar por classe de órgão"><option value="">Todas as classes de órgãos</option>${socs.map(s => `<option ${s === estado.soc ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
       <input type="search" id="f-q" placeholder="Filtrar evento" value="${esc(estado.q)}" aria-label="Filtrar evento">
@@ -346,7 +347,7 @@ function pintarAba() {
       <div><span class="leg-ic"></span><p><b>Margem de incerteza</b>Intervalo de 95%. Quanto menos casos, mais larga.</p></div>
       <div><span class="leg-um"></span><p><b>Linha do 1</b>À direita dela, o evento é mais frequente que o esperado.</p></div>
       <div><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><p><b>Métodos</b>Quantos dos três métodos estatísticos confirmam o sinal.</p></div>
-      <p class="leg-nota">Ordenado por casos graves. Clique em <b>Força</b> ou <b>PRR</b> no cabeçalho para mudar a ordem, e num evento para ver o relatório completo.</p>
+      <p class="leg-nota" id="leg-nota"></p>
     </div>
     <div class="painel" id="lista"></div>`;
   $$('[data-f]').forEach(b => b.onclick = () => { estado.filtro = b.dataset.f; estado.limite = 40; $$('[data-f]').forEach(x => x.classList.toggle('on', x === b)); pintarLista(); });
@@ -363,6 +364,9 @@ function filtrados() {
     (estado.filtro === 'todos' || (estado.filtro === 'sinais' ? e.sinal : e.consenso === 3)) &&
     (!estado.ruido || !RUIDO.test(e.soc)) &&
     (!estado.soc || e.soc === estado.soc) && (!q || e.pt.toLowerCase().includes(q)));
+  const NOTA_ORDEM = { graves: 'casos graves', forca: 'força do sinal (IC025)', prr: 'PRR', casos: 'número de casos', nome: 'nome do evento' };
+  const nota = $('#leg-nota');
+  if (nota) nota.innerHTML = `Ordenado por <b>${NOTA_ORDEM[estado.ordem]}</b>. Clique no cabeçalho da tabela para mudar a ordem, e num evento para ver o relatório completo.`;
   const ord = { forca: (a, b) => b.ic025 - a.ic025, prr: (a, b) => b.prr - a.prr, graves: (a, b) => b.grave - a.grave || b.ic025 - a.ic025, casos: (a, b) => b.n - a.n, nome: (a, b) => a.pt.localeCompare(b.pt, 'pt') }[estado.ordem];
   return ev.sort(ord);
 }
@@ -452,17 +456,18 @@ function abrirRelatorio(pt) {
   const d = estado.d, e = d.eventos.find(x => x.pt === pt);
   if (!e) return;
   const a = e.n, b = d.n_drug - a, c = e.n_evento - a, dd = d.N - a - b - c;
-  const classe = e.consenso === 3 ? ['forte', 'Sinal confirmado pelos 3 métodos'] : e.sinal ? ['forte', `Sinal em ${e.consenso} de 3 métodos`] : ['fraco', `Sem sinal consistente (${e.consenso} de 3)`];
+  const classe = e.consenso === 3 ? ['forte', 'Concordância dos 3 métodos (3/3)'] : e.sinal ? ['forte', `Sinal em ${e.consenso} de 3 métodos`] : ['fraco', `Sem sinal consistente (${e.consenso} de 3)`];
   const ok = v => v ? '<span class="ok">atende</span>' : '<span class="nao">não atende</span>';
   const anoFim = +IDX.gerado.slice(0, 4), anoIni = Math.min(...Object.keys(d.perfil.anos).map(Number));
   const anos = Array.from({ length: anoFim - anoIni + 1 }, (_, i) => String(anoIni + i)).map(y => [y, e.anos[y] || 0]);
   const avaliacao = e.consenso === 3
     ? `O evento <b>${esc(e.pt.toLowerCase())}</b> foi notificado ${fmt(a)} vezes com ${esc(d.drug)}, contra ${e.esperado.toLocaleString('pt-BR')} esperadas se não houvesse associação. A desproporção é consistente entre PRR, ROR e IC bayesiano${e.n < 5 ? ', mas o número de casos é pequeno e o intervalo de confiança é largo' : ''}.`
     : e.sinal ? `Há desproporção pelo critério de Evans, mas ela não se confirma em todos os métodos. Tratar como sinal fraco.`
-    : `O evento ocorre com ${esc(d.drug)} em frequência próxima à esperada. Não há indício de desproporção nesta base.`;
+    : e.consenso ? `Não passa no critério de Evans, mas ${e.consenso === 1 ? 'um método' : `${e.consenso} métodos`} (${[e.ror_s && 'ROR', e.bcpnn && 'IC bayesiano'].filter(Boolean).join(' e ')}) ${e.consenso === 1 ? 'indica' : 'indicam'} desproporção. Tratar como sinal fraco.`
+    : `O evento ocorre com ${esc(d.drug)} em frequência próxima à esperada. Nenhum dos três métodos indica desproporção nesta base.`;
   gaveta.innerHTML = `
     <button class="fechar" aria-label="Fechar relatório">×</button>
-    <p class="mudo">Relatório de sinal · VigiMed até ${new Date(IDX.gerado + 'T12:00').toLocaleDateString('pt-BR')}</p>
+    <p class="mudo">Relatório de sinal · notificações até ${dataBR(IDX.cobertura.inclusao_ate)}</p>
     <h2 class="rel-tit">${esc(d.drug)} e ${esc(e.pt.toLowerCase())}</h2>
     <p class="mudo">${esc(e.soc)}</p>
     ${e.termos ? `<p class="inclui">Agrupamento analítico dos termos MedDRA: ${e.termos.map(t => `${esc(t.termo)} (${fmt(t.n)})`).join(', ')}.</p>` : ''}
@@ -531,7 +536,7 @@ function telaValidacao() {
   const v = IDX.validacao;
   const achou = v.filter(x => x.consenso === 3).length;
   return `<span class="idx">Validação</span><h1>O método encontra o que já se sabe?</h1>
-    <p class="lead">Antes de confiar no método, testamos se ele encontra associações já estabelecidas na literatura e nas bulas. ${achou} de ${v.length} foram confirmadas pelos três métodos.</p>
+    <p class="lead">Antes de confiar no método, testamos se ele encontra associações já estabelecidas na literatura e nas bulas. ${achou} de ${v.length} têm concordância dos três métodos.</p>
     <section class="painel" style="margin-top:28px;overflow-x:auto">
       <table class="val"><thead><tr><th>Medicamento</th><th>Evento esperado</th><th>Referência</th><th class="n">Casos</th><th class="n">PRR</th><th class="n">IC025</th><th>Métodos</th></tr></thead>
       <tbody>${v.map(x => `<tr>
@@ -587,13 +592,12 @@ function telaMetodo() {
     <nav class="met-indice" aria-label="Passos do método">${passos.map(([id, t]) => `<a href="#/metodo" data-ir="${id}">${t}</a>`).join('')}</nav>
     <div class="metodo">
       <section id="dados"><span class="idx">01 / Dados</span><h2>Os dados</h2>
-        <p>Usamos as ${fmt(IDX.N)} notificações do VigiMed, o sistema de notificação de eventos adversos da Anvisa, publicadas no Portal Brasileiro de Dados Abertos. Entram as notificações que têm ao menos um medicamento suspeito e uma reação.${cit(6)} Medicamentos concomitantes e não administrados não entram, e ficam de fora as ${fmt(IDX.sem_suspeito)} notificações sem nenhum medicamento suspeito. Cada reação é um termo preferido do MedDRA, o dicionário médico padrão da área.</p>
-        <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Sertraline e sertralina). Cada nome entra no grupo por uma destas regras, mostradas na página de cada medicamento:</p>
+        <p>Usamos as ${fmt(IDX.N)} notificações do VigiMed, o sistema de notificação de eventos adversos da Anvisa, publicadas no Portal Brasileiro de Dados Abertos. Entram as notificações que têm ao menos um medicamento suspeito e uma reação.${cit(6)} Medicamentos concomitantes e não administrados não entram. Das ${fmt(IDX.exclusoes.total_arquivo)} notificações do arquivo, ficam de fora ${fmt(IDX.exclusoes.sem_suspeito)} sem medicamento suspeito, ${fmt(IDX.exclusoes.suspeito_sem_identificacao)} com suspeito sem nome nem princípio ativo e ${fmt(IDX.exclusoes.sem_reacao)} sem reação registrada. Cada reação é um termo preferido do MedDRA, o dicionário médico padrão da área.</p>
+        <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Vancomycin e vancomicina). Cada linha de medicamento entra no grupo por uma destas regras, mostradas na página de cada medicamento:</p>
         <ul class="lista">
-          <li><b>Dicionário Anvisa:</b> nome comercial → princípio ativo, como registrado no próprio VigiMed. Quando o VigiMed liga o mesmo nome a mais de um princípio, o nome <b>não é atribuído</b> e fica como veio: sem certeza, não agrupamos.</li>
-          <li><b>Mesma grafia ou sal:</b> ignoramos maiúsculas, acentos, sais e hidratos (varfarina sódica = varfarina, dipirona monoidratada = dipirona). Ésteres ficam separados, porque mudam a formulação (dipropionato de betametasona ≠ betametasona).</li>
-          <li><b>Nome internacional ou grafia:</b> o mesmo princípio em português, inglês, italiano ou espanhol, que só muda a terminação (sertraline = sertralina, amlodipino = amlodipina). Só vale quando o nome bate com um princípio ativo conhecido; marcas parecidas entre si não se fundem.</li>
-          <li><b>Lista revisada:</b> produtos fora do dicionário, como vacinas COVID-19, agrupados à mão só quando o nome identifica o produto sem ambiguidade. Nome sem versão vira "versão não especificada".</li>
+          <li><b>Princípio ativo registrado:</b> o princípio que o próprio VigiMed codificou naquela linha (WHODrug), presente em 99,5% das linhas de medicamento suspeito. Ignoramos maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e a língua (vancomycin = vancomicina). Ésteres ficam separados, porque mudam a formulação. Um nome comercial usado para dois fármacos vai para cada um conforme a linha.</li>
+          <li><b>Correção pela bula:</b> poucos produtos com codificação comprovadamente errada no VigiMed, como Dotarem e Clariscan (ácido gadotérico, registrados como gadobenato).</li>
+          <li><b>Sem princípio registrado:</b> o nome entra num grupo só se for inequívoco (lista revisada, como Wegovy → semaglutida); senão fica como veio.</li>
         </ul>
         <p><b>Local de administração (agrupamento analítico).</b> Termos que só mudam o nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo grupo do MedDRA e foram somados como "no local de administração", para triagem de reações locais. Os termos originais continuam visíveis em cada relatório. Infusão, punção e incisão ficam separados.</p></section>
 
@@ -623,7 +627,7 @@ function telaMetodo() {
       <section id="consenso"><span class="idx">04 / Consenso</span><h2>Quando chamamos de sinal</h2>
         <p>Cada par recebe de 0 a 3 pontos, um por método que aponta sinal. No site isso aparece como três bolinhas.</p>
         <ul class="niveis">
-          <li><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><div><b>Sinal confirmado</b><br>Os três métodos concordam. É o que mostramos por padrão.</div></li>
+          <li><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><div><b>Concordância 3/3</b><br>Os três métodos concordam. Ainda é hipótese, não confirmação clínica. É o que mostramos por padrão.</div></li>
           <li><span class="consenso"><i class="s"></i><i></i><i></i></span><div><b>Sinal fraco</b><br>Passa no critério de Evans, mas não em todos os métodos.</div></li>
           <li><span class="consenso"><i></i><i></i><i></i></span><div><b>Sem sinal</b><br>O evento aparece numa frequência próxima da esperada.</div></li>
         </ul>
@@ -635,7 +639,7 @@ function telaMetodo() {
           <li>Medicamentos novos ou em evidência na mídia são mais notificados, o que infla o sinal.</li>
           <li>Só entram medicamentos marcados como suspeitos por quem notificou. Essa marcação é uma avaliação do notificador, não uma confirmação de causalidade.</li>
           <li>Fora o local de administração, termos parecidos do MedDRA continuam separados. Por exemplo, neutropenia e agranulocitose.</li>
-          <li>O dicionário de princípio ativo cobre cerca de 76% das menções. Os nomes restantes, inclusive em inglês, podem dividir um mesmo fármaco em mais de um grupo.</li>
+          <li>O agrupamento confia na codificação do VigiMed. Erros de codificação que não conhecemos continuam nos dados.</li>
           <li>A Anvisa não remove duplicatas da base.${cit(6)} O Rastro também não, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
           <li>Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>

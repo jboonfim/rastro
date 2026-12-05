@@ -10,16 +10,16 @@ Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobr
 
 | | |
 |---|---|
-| Notificações analisadas | 348.571 |
-| Medicamentos (agrupados por princípio ativo) | 1.169 |
-| Pares com sinal pelo critério de Evans | 34.310 |
-| Pares confirmados pelos três métodos | 29.082 |
+| Notificações analisadas | 349.774 |
+| Medicamentos (agrupados por princípio ativo) | 1.051 |
+| Pares com sinal pelo critério de Evans | 33.912 |
+| Pares com concordância dos três métodos (3/3) | 28.797 |
 
-Os dados são atualizados todo mês por GitHub Actions (`.github/workflows/atualizar.yml`): baixa os CSVs da Anvisa, roda os testes, gera os dados e confere o resultado. Se alguma conferência falhar, nada é publicado e o site fica com os dados do mês anterior.
+Base: arquivos abertos do VigiMed com notificações incluídas até 13/09/2026. Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). Se a leitura de algum arquivo não bater com o número de linhas, o pipeline para sem tocar nos dados publicados.
 
 ## Como rodar
 
-Requer Python 3.11 ou mais recente.
+Testado com Python 3.9.
 
 ```bash
 pip install -r requirements-dev.txt
@@ -63,7 +63,7 @@ Depois abra http://localhost:8000.
 ```
 pipeline/
   medidas.py       PRR, ROR, qui-quadrado e IC bayesiano: as fórmulas, isoladas
-  agrupamento.py   nome comercial -> princípio ativo, sais e termos MedDRA equivalentes
+  agrupamento.py   princípio ativo registrado -> grupo, sais e termos MedDRA equivalentes
   dados.py         leitura dos CSVs do VigiMed
   gerar.py         monta os JSON do site (ponto de entrada)
 tests/             testes das fórmulas e dos agrupamentos
@@ -75,23 +75,23 @@ logo/              marca em SVG, PNG, PDF e ícones
 
 ### Universo
 
-Notificações únicas que têm ao menos um medicamento **suspeito** e uma reação. O papel de cada medicamento vem do `VigiMed_Medicamentos.csv`, uma linha por medicamento. Entra só o papel "Suspeito", o mesmo critério do painel de Farmacovigilância da Anvisa. Interação, concomitantes e medicamentos não administrados ficam de fora. Ficam de fora também as 14.378 notificações sem nenhum medicamento suspeito [6].
+Notificações únicas que têm ao menos um medicamento **suspeito** e uma reação. O papel de cada medicamento vem do `VigiMed_Medicamentos.csv`, uma linha por medicamento. Entra só o papel "Suspeito", o mesmo critério do painel de Farmacovigilância da Anvisa. Interação, concomitantes e medicamentos não administrados ficam de fora. Das 363.249 notificações do arquivo, ficam de fora 12.359 sem medicamento suspeito, 815 com suspeito sem nome nem princípio ativo e 301 sem reação registrada [6].
+
+Os CSVs são lidos sem tratar aspas como delimitador (`csv.QUOTE_NONE`): nesta exportação as aspas fazem parte do texto, e lê-las como delimitador funde centenas de linhas de Medicamentos num registro só. Um teste confere que cada arquivo dá um registro por linha física.
 
 ### Agrupamentos
 
-**Medicamentos por princípio ativo.** A unidade de análise é o princípio ativo. Sal e éster ficam no nome do grupo quando a notificação os informa. Cada nome citado na notificação entra num grupo por uma destas regras, todas em `pipeline/agrupamento.py`:
+**Medicamentos por princípio ativo.** A unidade de análise é o princípio ativo. Cada linha de medicamento suspeito entra num grupo por uma destas regras, todas em `pipeline/agrupamento.py`:
 
 | Regra | O que faz | Exemplo |
 |---|---|---|
-| Dicionário Anvisa | nome comercial → princípio ativo, como registrado no `VigiMed_Medicamentos.csv` | Marevan → Varfarina |
-| Ambíguo, não atribuído | o VigiMed liga o nome a mais de um princípio, mesmo depois de tirar sal e grafia; sem certeza, o nome fica como veio e não entra em nenhum grupo, nem pelo radical, a menos que seja o nome exato de um princípio | Alenia, Insulin |
-| Mesma grafia ou sal | ignora maiúsculas, acentos, sais e hidratos | Dipirona monoidratada → Dipirona |
-| Nome internacional ou grafia | mesmo princípio em outra língua ou terminação, só quando bate com um princípio ativo conhecido do dicionário; marcas parecidas entre si (Doren e Dorene) não se fundem | Sertraline → Sertralina |
-| Lista revisada | produtos fora do dicionário, só quando o nome é inequívoco | Wegovy → Semaglutida |
+| Princípio ativo registrado | usa o princípio que o VigiMed codificou naquela linha (WHODrug, 99,5% das linhas suspeitas), ignorando maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e língua | Vancomycin e Cloridrato de vancomicina → Vancomicina |
+| Correção pela bula | codificação comprovadamente errada no VigiMed | Dotarem e Clariscan (registrados como gadobenato) → Gadoterato de meglumina |
+| Sem princípio registrado | nome inequívoco da lista revisada; senão o nome fica como veio | Wegovy → Semaglutida |
 
-Ésteres **não** são removidos, porque mudam a formulação: dipropionato de betametasona, acetato de betametasona e betametasona são grupos diferentes. Fosfato e succinato também ficam, porque o nome não permite distinguir sal de éster. Vacinas sem versão no nome ("Comirnaty", "Spikevax") viram "versão não especificada". Nome que não identifica o produto com certeza não é atribuído: "COVID-19 vaccine NRVV Ad" sem o vetor, "Vacina adsorvida COVID-19 (inativada)" sem fabricante e marcas parecidas de fármacos diferentes (Clopin é clopidogrel, Clopine é clozapina) ficam como vieram. Quando o sal é o próprio fármaco (cloreto de sódio, cloreto de potássio, sulfato de magnésio), ele não é removido.
+Como o grupo vem da linha, um mesmo nome comercial usado para fármacos diferentes não é forçado num grupo só (Taxilan aparece como paclitaxel e como perazina). Ésteres **não** são removidos, porque mudam a formulação: dipropionato de betametasona, acetato de betametasona e betametasona são grupos diferentes. Fosfato e succinato também ficam. Quando o sal é o próprio fármaco (cloreto de sódio, carbonato de lítio, sulfato de magnésio), ele não é removido.
 
-**Termos MedDRA (agrupamento analítico).** Termos que só diferem no nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo HLGT e são somados como "no local de administração", para triagem de reações locais. Os PTs originais e a contagem de cada um ficam visíveis no relatório. Infusão, punção e incisão ficam separados.
+**Termos MedDRA (agrupamento analítico).** Termos que só diferem no nome do local (dor no local de aplicação, de injeção ou de vacinação) são somados como "no local de administração", para triagem de reações locais. Os PTs originais e a contagem de cada um ficam visíveis no relatório. Infusão, punção e incisão ficam separados.
 
 O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram agrupados, quantas notificações cada um tem e por qual regra entrou.
 
@@ -103,9 +103,9 @@ O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram 
 | ROR | (a·d) ÷ (b·c), IC 95% log-normal | limite inferior > 1 [2, 3] |
 | IC | log₂[(a+0,5) ÷ (E+0,5)], E = (a+b)(a+c)/N | IC025 > 0, aproximação analítica [4, 5] |
 
-Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com célula zero na tabela (b = 0 ou c = 0) ficam de fora, porque PRR e ROR não têm valor definido.
+Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com c = 0 (o evento só aparece com aquele medicamento) ficam de fora, porque PRR e ROR não têm valor definido; na base atual são 106.
 
-O consenso (0 a 3) é o número de métodos que apontam sinal. "Sinal confirmado" significa 3 de 3.
+O consenso (0 a 3) é o número de métodos que apontam sinal. "Concordância 3/3" significa que os três métodos apontam sinal. Continua sendo hipótese, não confirmação clínica.
 
 ### Validação
 
@@ -116,25 +116,37 @@ Antes de confiar no método, testamos sinais já conhecidos na literatura e em b
 | Semaglutida | Pancreatite | 72 | 3/3 |
 | Liraglutida | Pancreatite | 33 | 3/3 |
 | Liraglutida | Colelitíase | 21 | 3/3 |
-| Semaglutida | Náusea | 413 | 3/3 |
+| Semaglutida | Náusea | 419 | 3/3 |
 | Isotretinoína | Olho seco | 9 | 3/3 |
 | Clozapina | Neutropenia | 8 | 3/3 |
-| Varfarina | Hemorragia | 153 | 3/3 |
-| Metformina | Diarreia | 120 | 3/3 |
+| Varfarina | Hemorragia | 156 | 3/3 |
+| Metformina | Diarreia | 121 | 3/3 |
 | Dipirona | Agranulocitose | 13 | 3/3 |
 
-Os nove fecham. Essa tabela é conferida a cada atualização mensal: se um destes sinais cair abaixo de 2/3, a atualização é barrada.
+Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a cada geração.
+
+### Conferência com o painel da Anvisa
+
+O [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia) (Power BI) não usa exatamente o mesmo recorte. Lendo o modelo do painel pela API pública de leitura do Power BI, ele aplica três filtros fixos: medicamento com papel "Suspeito", notificação enviada ao VigiLyze e exclusão de ensaios clínicos (COPEC). Os arquivos abertos já vêm com os dois últimos aplicados; o Rastro aplica o primeiro.
+
+| | Notificações |
+|---|---|
+| Card de total do painel (atualização de 16/11/2026) | 348.373 |
+| Soma dos gráficos do próprio painel | 350.888 |
+| Arquivo aberto com ao menos um suspeito | 350.890 |
+| Rastro (suspeito identificado e reação registrada) | 349.774 |
+
+O painel não bate com ele mesmo (o card fica 2.515 abaixo da soma dos gráficos), e foi atualizado em data diferente do arquivo aberto. A diferença entre o arquivo aberto com suspeito e o Rastro é explicada notificação por notificação: 815 sem nome nem princípio do suspeito e 301 sem reação. Em cada medicamento, o site mostra a mesma conta: quantas notificações estão registradas com o princípio exatamente como codificado (critério do painel), quantas saem e quantas entram pelo agrupamento.
 
 ## Limitações
 
 - Notificação espontânea tem subnotificação e viés: medicamentos novos ou em evidência na mídia são mais notificados.
-- A Anvisa não remove duplicatas da base [6], e o Rastro também não, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.000 (0,3%).
+- A Anvisa não remove duplicatas da base [6], e o Rastro também não, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.002 (0,3%).
 - Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um [6].
 - O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
-- O dicionário de princípio ativo cobre cerca de 76% das menções. Nomes sem correspondência e com grafia muito diferente (Methotrexate e Metotrexato, por exemplo) ainda podem dividir um fármaco em mais de um grupo.
-- O agrupamento segue o que está escrito. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona. O dicionário da Anvisa também pode estar incompleto. O Diprospan, por exemplo, aparece só como dipropionato de betametasona, e foi corrigido pela bula na lista revisada.
+- O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
 - Fora o local de administração, termos MedDRA parecidos continuam separados.
-- O `VigiMed_Reacoes.csv` disponível vai só até 2022 e é usado apenas como dicionário MedDRA. Cerca de 1,4% dos termos não têm correspondência e entram como vieram, sem classe de órgão.
+- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. As 322 notificações ausentes dele usam a lista de reações e a gravidade da própria notificação.
 
 ## Referências
 

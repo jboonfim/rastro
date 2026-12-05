@@ -142,7 +142,7 @@ def agrupar(nomes, principios):
     sem = set(base[~tem & corr.isna()])
     k = {x: (_grupo(x) if x not in sem or _grupo(x) in conhecidos else "=" + chave(x)) for x in unicos}
     chaves = base.map(k)
-    rotulo = base.map(lambda x: ROTULOS.get(x) or principio(x))
+    rotulo = base.map(lambda x: ROTULOS.get(x) or (x if chave(principio(x)) == chave(x) else principio(x)))
     tab = pd.DataFrame({"k": chaves, "r": rotulo}).value_counts().reset_index(name="w")
     tab["en"] = _ingles(tab.r)
     exibir = tab.sort_values(["en", "w"], ascending=[True, False]).drop_duplicates("k").set_index("k").r
