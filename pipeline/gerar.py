@@ -75,6 +75,8 @@ def reacoes(ids_validos):
     rx["PT"] = rx.PT.fillna(rx.REACAO_EVTO_ADVERSO_MEDDRA_LLT.map(llt2pt)).fillna(rx.REACAO_EVTO_ADVERSO_MEDDRA_LLT)
     rx["grave"] = rx.GRAVE.eq("Sim")
     rx["fatal"] = rx.DESFECHO.fillna("").str.contains("Fatal")
+    # gravidade da notificação conta também linhas de reação que vieram sem termo MedDRA
+    notif_grave = rx.groupby("IDENTIFICACAO_NOTIFICACAO")[["grave", "fatal"]].max()
     rx = rx.dropna(subset=["PT"])[["IDENTIFICACAO_NOTIFICACAO", "PT", "grave", "fatal"]]
 
     faltam = set(ids_validos) - set(rx.IDENTIFICACAO_NOTIFICACAO)
@@ -99,7 +101,8 @@ def reacoes(ids_validos):
     agrupados = set(agrupados[agrupados > 1].index)
     r_orig = r.loc[r.PT.isin(agrupados), ["IDENTIFICACAO_NOTIFICACAO", "PT", "PT_ORIG"]].drop_duplicates()
     r = r.groupby(["IDENTIFICACAO_NOTIFICACAO", "PT"], as_index=False)[["grave", "fatal"]].max()
-    return r, r_orig, soc_of, len(faltam)
+    notif_grave = pd.concat([notif_grave, r.groupby("IDENTIFICACAO_NOTIFICACAO")[["grave", "fatal"]].max()]).groupby(level=0).max()
+    return r, r_orig, soc_of, len(faltam), notif_grave
 
 
 def conciliacao(drugs_todos, ids_universo, grupos_ids):
@@ -149,7 +152,7 @@ def main():
     drugs["DRUG"], drugs["VIA"] = agrupar(drugs.ORIG, drugs.PRINCIPIOS_ATIVOS_WHODRUG)
     identificados = set(drugs.IDENTIFICACAO_NOTIFICACAO)
 
-    r, r_orig, soc_of, sem_tabela_reacoes = reacoes(identificados)
+    r, r_orig, soc_of, sem_tabela_reacoes, notif_grave = reacoes(identificados)
     ids = identificados & set(r.IDENTIFICACAO_NOTIFICACAO)  # universo: notificação com medicamento suspeito E reação
     exclusoes = {"total_arquivo": len(ids_n), "sem_suspeito": len(ids_n - com_suspeito),
                  "suspeito_sem_identificacao": len(com_suspeito - identificados), "sem_reacao": len(identificados - ids),
@@ -169,7 +172,7 @@ def main():
     r_orig = r_orig[r_orig.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
     n = n[n.IDENTIFICACAO_NOTIFICACAO.isin(ids)].set_index("IDENTIFICACAO_NOTIFICACAO")
     N = len(ids)
-    notif_grave = r.groupby("IDENTIFICACAO_NOTIFICACAO")[["grave", "fatal"]].max()
+    notif_grave = notif_grave.loc[sorted(ids)]
 
     n_drug = drugs.groupby("DRUG").size()
     n_event = r.groupby("PT").size()

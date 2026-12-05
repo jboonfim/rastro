@@ -275,7 +275,7 @@ function conciliacao(d) {
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
     <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
-      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O painel é atualizado em outra data e pode diferir um pouco.</p>
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O card do painel fica abaixo quando a mesma notificação foi enviada mais de uma vez (o painel junta pelo ID mundial do caso, que o arquivo aberto não traz) e por ser atualizado em outra data.</p>
   </section>`;
 }
 
@@ -640,7 +640,7 @@ function telaMetodo() {
           <li>Só entram medicamentos marcados como suspeitos por quem notificou. Essa marcação é uma avaliação do notificador, não uma confirmação de causalidade.</li>
           <li>Fora o local de administração, termos parecidos do MedDRA continuam separados. Por exemplo, neutropenia e agranulocitose.</li>
           <li>O agrupamento confia na codificação do VigiMed. Erros de codificação que não conhecemos continuam nos dados.</li>
-          <li>A Anvisa não remove duplicatas da base.${cit(6)} O Rastro também não, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
+          <li>O painel da Anvisa junta envios repetidos do mesmo caso pelo ID mundial, campo que não vem no arquivo aberto. Por isso o Rastro conta notificações, e fica acima do painel em medicamentos com muitos reenvios de empresas. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
           <li>Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>
         </ul></section>
