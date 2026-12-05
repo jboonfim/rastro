@@ -261,19 +261,20 @@ function telaBusca() {
     </section>`;
 }
 
-function cartoesAnvisa(d) {
-  const [principal, ...outras] = d.anvisa, soma = outras.reduce((s, x) => s + x.n, 0);
-  const ajuste = d.n_drug - principal.n - soma, sinal = x => (x > 0 ? '+' : '−') + '\u2009' + fmt(Math.abs(x));
+function conciliacao(d) {
+  const v = d.vigimed, menos = x => '−\u2009' + fmt(x), mais = x => '+\u2009' + fmt(x);
   const linha = (rotulo, valor, cls = '', titulo = '') => `<tr class="${cls}"${titulo ? ` title="${esc(titulo)}"` : ''}><td>${rotulo}</td><td>${valor}</td></tr>`;
-  return `<section class="conciliacao" aria-label="Conferência com o painel da Anvisa">
-    <p class="conciliacao-tit">Conferência com o painel da Anvisa</p>
+  return `<section class="conciliacao" aria-label="De onde vem o número">
+    <p class="conciliacao-tit">De onde vem o número</p>
     <table class="conciliacao-conta"><tbody>
-      ${linha(`Painel da Anvisa, como “${esc(principal.nome)}”`, fmt(principal.n))}
-      ${soma ? linha(`${outras.length === 1 ? 'Outra grafia' : `Outras ${outras.length} grafias`} que o painel separa`, sinal(soma), 'ajuste', outras.map(x => `${x.nome}: ${fmt(x.n)}`).join('\n')) : ''}
-      ${ajuste ? linha(ajuste < 0 ? 'Sem reação registrada' : 'Outros nomes comerciais', sinal(ajuste), 'ajuste') : ''}
+      ${linha(`Registradas no VigiMed como “${esc(v.principio)}”`, fmt(v.n))}
+      ${v.sem_reacao ? linha('Sem reação registrada', menos(v.sem_reacao), 'ajuste') : ''}
+      ${v.outro_grupo ? linha('Nome comercial de outro princípio', menos(v.outro_grupo), 'ajuste') : ''}
+      ${v.somadas ? linha(`Outras codificações do mesmo princípio`, mais(v.somadas), 'ajuste', v.outras.map(x => `${x.nome}: ${fmt(x.n)}`).join('\n')) : ''}
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
-    <a class="conciliacao-link" href="${PAINEL_ANVISA}" target="_blank" rel="noopener">Abrir o painel da Anvisa ↗</a>
+    <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O painel é atualizado em outra data e pode diferir um pouco.</p>
   </section>`;
 }
 
@@ -298,7 +299,7 @@ async function telaMedicamento(slug) {
       <p class="resumo">${fortes.length
         ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os mais fortes: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
         : `Em ${fmt(d.n_drug)} notificações, nenhum evento foi confirmado pelos três métodos.${sinais.length ? ` ${sinais.length} passam só no critério de Evans.` : ''}`}</p>
-      ${d.anvisa?.length ? cartoesAnvisa(d) : ''}
+      ${d.vigimed ? conciliacao(d) : ''}
     </div>
   </div>
   <div class="kpis">

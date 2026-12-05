@@ -4,40 +4,49 @@ import unicodedata
 
 import pandas as pd
 
-# Unidade de análise = princípio ativo, como nas agências. O dicionário nome comercial -> princípio vem do
-# VigiMed_Medicamentos.csv; SINONIMOS só complementa produtos que faltam nele. Só entra o que é inequívoco:
+# Unidade de análise = princípio ativo, como nas agências. Cada linha de medicamento vai para o princípio ativo
+# registrado nela pela codificação WHODrug do VigiMed (99,5% das linhas suspeitas têm o campo), não para o que o
+# nome comercial costuma ser: assim um mesmo nome usado para fármacos diferentes (Taxilan: paclitaxel e perazina)
+# não é forçado num grupo só.
+
+# Codificação do VigiMed comprovadamente errada, corrigida pela bula. Vale sobre o princípio registrado.
+CORRECOES = {
+    # ácido gadotérico (gadoterato de meglumina), não gadobenato: bula Guerbet e ficha regulatória do Clariscan
+    "Dotarem": "Gadoterato de meglumina",
+    "Clariscan": "Gadoterato de meglumina",
+    # o VigiMed traz só o dipropionato; a bula (Mantecorp) traz dipropionato + fosfato dissódico
+    "Diprospan": "Dipropionato de betametasona + fosfato de betametasona",
+}
+
+# Linha sem princípio registrado: nomes inequívocos que apontam um único produto.
 # "COVID-19 vaccine" (sem fabricante) e "Vacina COVID-19 (recombinante)" (mais de um fabricante) ficam como estão.
 SINONIMOS = {
-    # "COVID-19 vaccine NRVV Ad" sozinho fica de fora: NRVV Ad é a plataforma de vetor viral, que também inclui a Janssen
-    "Vacina COVID-19 AstraZeneca (ChAdOx1)": ["COVID-19 vaccine AstraZeneca", "AstraZeneca COVID-19 vaccine", "Vaxzevria",
-                                               "COVID-19 vaccine NRVV Ad (ChAdOx1 nCoV-19)", "COVID-19 vacuna AstraZeneca"],
-    "Vacina COVID-19 Janssen": ["COVID-19 vaccine Janssen", "Janssen COVID-19 vaccine"],
-    # sem versão no nome: pode ser a original ou uma adaptada, então o grupo diz isso
-    "Comirnaty (Pfizer, versão não especificada)": ["Comirnaty", "Pfizer BioNTech COVID-19 vaccine", "Vacuna COVID-19 Pfizer BioNTech",
-                                                    "COVID-19 vaccine mRNA (BNT162b2)"],
-    "Comirnaty original (Pfizer)": ["Comirnaty original"],
-    "Comirnaty bivalente BA.4/BA.5 (Pfizer)": ["Comirnaty bivalente BA.4/BA.5", "Comirnaty Original/Omicron BA.4-5",
-                                               "Comirnaty original & omicron BA.4/BA.5",
-                                               "Pfizer BioNTech COVID-19 vaccine, bivalent (original and omicron BA.4/5)"],
-    "Comirnaty bivalente BA.1 (Pfizer)": ["Comirnaty Original/Omicron BA.1", "Comirnaty bivalente BA.1"],
-    # "Vacina adsorvida COVID-19 (inativada)" fica de fora: a descrição não identifica o fabricante
-    "CoronaVac": ["CoronaVac"],
-    "Spikevax (Moderna, versão não especificada)": ["Spikevax", "COVID-19 vaccine Moderna"],
-    # marcas e nomes em inglês fora do dicionário da Anvisa, de princípio ativo único e inequívoco
-    "Semaglutida": ["Wegovy", "Rybelsus", "Semaglutide"],
+    "Vacina COVID-19 VVNR Ad (ChAdOx1 nCoV-19)": ["COVID-19 vaccine AstraZeneca", "AstraZeneca COVID-19 vaccine", "Vaxzevria",
+                                                   "COVID-19 vaccine NRVV Ad (ChAdOx1 nCoV-19)", "COVID-19 vacuna AstraZeneca"],
+    "Semaglutida": ["Wegovy", "Rybelsus", "Semaglutide", "Ozempic"],
     "Clozapina": ["Leponex"],
     "Tirzepatida": ["Mounjaro"],
-    # o dicionário traz só o dipropionato; a bula (Mantecorp) traz dipropionato + fosfato dissódico
-    "Dipropionato de betametasona + fosfato de betametasona": ["Diprospan"],
-    "Paclitaxel": ["Taxilan"],
+}
+ALIAS = {nome: canon for canon, nomes in SINONIMOS.items() for nome in nomes}
+
+# Nome de exibição de princípios cuja denominação técnica não é como o produto é conhecido.
+ROTULOS = {
+    "Vacina COVID-19 VVNR Ad (ChAdOx1 nCoV-19)": "Vacina COVID-19 AstraZeneca (ChAdOx1)",
+    "Vacina COVID-19 inativada (Vero) CZ02": "CoronaVac (vacina COVID-19 inativada)",
+    "Vacina COVID-19 VVNR Ad26 (JNJ 78436735)": "Vacina COVID-19 Janssen (Ad26)",
+    "Tozinameran": "Comirnaty (tozinamerana, Pfizer)",
 }
 
 # Biossimilar com sufixo do FDA ("Rituximab abbs") ou numerado pelo WHODrug ("Infliximab biosimilar 2") e erro de
 # grafia do dicionário ("Docetaxol") voltam ao princípio ativo.
-BIOSSIMILAR = re.compile(r"\s+(abbs|pvvr|arrx|dyyb|qbtx|biosimilar\s*\d*)$")
-GRAFIAS = {"docetaxol": "docetaxel"}
-ALIAS = {nome: canon for canon, nomes in SINONIMOS.items() for nome in nomes}
-
+BIOSSIMILAR = re.compile(r"\s+(biosimilar\s*\d*)$")
+# sufixo de 4 letras do FDA só existe em biológico ("Adalimumab adaz", "Trastuzumab deruxtecan nxki")
+SUFIXO_FDA = re.compile(r"(?<=\S)\s+[a-z]{4}$")
+BIOLOGICO = re.compile(r"ma[bv]e?\b|cept\b|ase\b|ase\s")
+GRAFIAS = {"docetaxol": "docetaxel", "propomol": "propofol", "metamizol": "dipirona", "metamizole": "dipirona",
+           "metamizol de magnésio": "dipirona", "metamizol de magnesio": "dipirona", "dextrosa": "glicose", "dextrose": "glicose",
+           # carbonato de sódio é o tampão do pó para injeção, não um segundo princípio
+           "meropenem carbonate": "meropenem"}
 # PTs do MedDRA que só diferem no nome do local de administração (mesmo HLGT "Reações no local de administração").
 # Infusão, punção, incisão etc. ficam separados: são situações clínicas diferentes.
 LOCAL_ADM = re.compile(r"\bno local d[ae] (aplicação|applicação|injeção|vacinação|administração)\b")
@@ -47,7 +56,7 @@ LOCAL_ADM = re.compile(r"\bno local d[ae] (aplicação|applicação|injeção|va
 # são éster ("fosfato sódico de betametasona") e o nome não permite distinguir do sal.
 SAIS = re.compile(r"\b(di)?(cloridrato|bromidrato|sulfato|maleato|mesilato|besilato|fumarato|hemitartarato|tartarato|"
                   r"citrato|s[oó]dic[oa]|dis+[oó]dic[oa]|pot[aá]ssic[oa]|c[aá]lcic[oa]|magn[eé]sic[oa]|"
-                  r"(mono|di|tri|sesqui|hemi)?\s?-?\s?h?idrat(ad)?[oa]|anidr[oa]|"
+                  r"(mono|di|tri|tetra|penta|hexa|hepta|sesqui|hemi|hemipenta|hemiepta)?\s?-?\s?h?idrat(ad)?[oa]|anidr[oa]|s[oó]dic[aá]|"
                   # os mesmos sais em inglês
                   r"hydrochloride|hydrobromide|sulfate|sulphate|maleate|mesylate|besylate|fumarate|tartrate|citrate|sodium|"
                   r"potassium|(mono|di|tri)?hydrate|anhydrous)\b")
@@ -97,7 +106,9 @@ def principio(texto):
         if SO_ANION.match(p) or SO_MINERAL.match(chave(p)):
             p = original
         p = ESTER_DEPOIS.sub(r"\2 de \1", p)
-        p = BIOSSIMILAR.sub("", p)
+        p = BIOSSIMILAR.sub("", p).strip()
+        if BIOLOGICO.search(p):
+            p = SUFIXO_FDA.sub("", p)
         p = GRAFIAS.get(p, p)
         if p:
             partes.append(p)
@@ -105,52 +116,37 @@ def principio(texto):
     return " + ".join(partes).capitalize() if partes else texto
 
 
-def ambiguos(med):
-    """Nomes comerciais que o VigiMed liga a mais de um princípio ativo, contados depois de tirar sal e grafia
-    (assim "Varfarina" e "Varfarina sódica" no mesmo nome não geram aviso). `med`: colunas NOME e PRINCIPIOS do WHODrug."""
-    k = med.PRINCIPIOS_ATIVOS_WHODRUG.map(lambda p: raiz(chave(principio(p))))
-    n = k.groupby(med.NOME_MEDICAMENTO_WHODRUG.map(chave)).nunique()
-    return set(n[n > 1].index)
+def _grupo(p):
+    """Chave de agrupamento: princípio sem sal, com radical e grafia internacional (vancomycin = vancomicina)."""
+    k = raiz(chave(principio(p)))
+    return k if any(w in NAO_FUNDIR for w in k.split()) else re.sub("y", "i", k.replace("ph", "f").replace("th", "t"))
 
 
-def unificar_nomes(serie, dicionario, ambiguos=frozenset()):
-    """Nome comercial -> princípio ativo (dicionário do VigiMed, depois SINONIMOS; sem entrada, o próprio nome).
-    Grafias equivalentes do princípio viram uma só, exibida na forma mais frequente.
-    `ambiguos`: chaves de nomes com mais de um princípio no dicionário (vale o mais frequente, e o rótulo avisa).
-    Devolve (série agrupada, {nome original: como foi agrupado})."""
-    # nome que o dicionário liga a mais de um princípio não é atribuído: sem certeza, fica como veio
-    dk = {chave(k): v for k, v in dicionario.items() if chave(k) not in ambiguos}
-    # o radical só funde com um princípio conhecido do dicionário (Sertraline -> Sertralina);
-    # marcas parecidas entre si (Doren x Dorene, Levozin x Levozine) podem ser fármacos diferentes
-    conhecidos = {raiz(chave(principio(v))) for v in dicionario.values} | {raiz(chave(principio(c))) for c in SINONIMOS}
-    unicos = pd.Series(serie.unique())
-    # sem entrada no dicionário: exibe o nome como veio, mas agrupa sem o sal ("Losartana potássica" = "Losartana")
-    alvo = unicos.map(lambda x: ALIAS.get(x) or (principio(dk[chave(x)]) if chave(x) in dk else x))
-    exatos = {chave(principio(v)) for v in dicionario.values}
-    def chave_grupo(orig, x):
-        base = chave(principio(x))
-        # ambíguo só entra num grupo se já for o nome exato de um princípio (Dipirona); o radical não o funde (Etoposide)
-        if chave(orig) in ambiguos and orig not in ALIAS and base not in exatos:
-            return "=" + base  # prefixo: não pode colidir com um radical ("etoposideo" -> "etoposide")
-        return raiz(base) if raiz(base) in conhecidos else base
-    k = pd.Series([chave_grupo(o, x) for o, x in zip(unicos, alvo)])
-    peso = serie.value_counts()
-    # rótulo: a grafia mais frequente, preferindo a forma em português (Amiodarona, não Amiodarone)
-    rot = pd.DataFrame({"k": k, "alvo": alvo, "w": unicos.map(peso)}).groupby(["k", "alvo"]).w.sum().reset_index()
-    rot["ingles"] = rot.alvo.str.lower().str.contains(r"(?:ine|one|ane|ide|ate|ole|ene|in)\b", regex=True)
-    exibir = rot.sort_values(["ingles", "w"], ascending=[True, False]).drop_duplicates("k").set_index("k").alvo
-    mapa = dict(zip(unicos, k.map(exibir)))
-    def como(x):
-        if x in ALIAS:
-            return "lista revisada"
-        if chave(x) in ambiguos and chave(principio(x)) != chave(principio(mapa[x])):
-            return "ambíguo no dicionário, não atribuído"
-        if chave(x) in dk:
-            return "dicionário Anvisa"
-        # sem dicionário: só sal/grafia, ou precisou do radical (outra língua ou terminação)?
-        return "mesma grafia ou sal" if chave(principio(x)) == chave(principio(mapa[x])) else "nome internacional ou grafia"
-    via = {x: como(x) for x in unicos}
-    return serie.map(mapa), via
+def _ingles(s):
+    return s.str.lower().str.contains(r"(?:ine|one|ane|ide|ate|ole|ene|in|um)\b", regex=True)
+
+
+def agrupar(nomes, principios):
+    """Linha a linha: nome comercial e princípio registrado -> grupo (rótulo) e como entrou nele.
+    Prioridade: correção revisada > princípio registrado > lista de nomes inequívocos > o próprio nome."""
+    p = principios.fillna("").str.strip()
+    tem = ~p.isin(["", "None"])
+    corr = nomes.map(CORRECOES)
+    base = corr.fillna(p.where(tem)).fillna(nomes.map(ALIAS)).fillna(nomes)
+    via = pd.Series("princípio ativo registrado", index=nomes.index)
+    via[corr.notna()] = "correção pela bula"
+    via[corr.isna() & ~tem] = "sem princípio registrado: " + nomes[corr.isna() & ~tem].map(lambda x: "lista revisada" if x in ALIAS else "nome como veio")
+    unicos = base.drop_duplicates()
+    conhecidos = {_grupo(x) for x in base[tem | corr.notna()].drop_duplicates()}
+    # sem princípio registrado, o nome comercial só entra num grupo se for o próprio princípio (Doren x Dorene não se fundem)
+    sem = set(base[~tem & corr.isna()])
+    k = {x: (_grupo(x) if x not in sem or _grupo(x) in conhecidos else "=" + chave(x)) for x in unicos}
+    chaves = base.map(k)
+    rotulo = base.map(lambda x: ROTULOS.get(x) or principio(x))
+    tab = pd.DataFrame({"k": chaves, "r": rotulo}).value_counts().reset_index(name="w")
+    tab["en"] = _ingles(tab.r)
+    exibir = tab.sort_values(["en", "w"], ascending=[True, False]).drop_duplicates("k").set_index("k").r
+    return chaves.map(exibir), via
 
 
 def unificar_termos(pts):

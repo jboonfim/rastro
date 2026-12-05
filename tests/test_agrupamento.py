@@ -1,6 +1,6 @@
 import pandas as pd
 
-from pipeline.agrupamento import ambiguos, principio, slug, unificar_nomes, unificar_termos
+from pipeline.agrupamento import agrupar, principio, slug, unificar_termos
 
 
 def test_principio_tira_sal_e_hidrato():
@@ -20,48 +20,14 @@ def test_principio_preserva_ester():
                                        "Dipropionato de betametasona", "Acetato de betametasona"]}) == 4
 
 
-def test_ambiguidade_depois_da_normalizacao():
-    med = pd.DataFrame({"NOME_MEDICAMENTO_WHODRUG": ["Marevan", "Marevan", "Celestone", "Celestone"],
-                        "PRINCIPIOS_ATIVOS_WHODRUG": ["Varfarina sódica", "Varfarina", "Betametasona", "Acetato de betametasona"]})
-    assert ambiguos(med) == {"celestone"}  # Marevan: só grafia/sal diferente, não é ambíguo
-    u, via = unificar_nomes(pd.Series(["Celestone", "Marevan"]), pd.Series({"Celestone": "Betametasona", "Marevan": "Varfarina"}), ambiguos(med))
-    assert list(u) == ["Celestone", "Varfarina"]  # ambíguo: sem certeza, não é atribuído
-    assert via["Marevan"] == "dicionário Anvisa"
 
 
-def test_nome_internacional():
-    nomes = pd.Series(["Sertralina", "Sertralina", "Sertraline", "Amlodipino", "Amlodipina", "Amlodipina", "Tramadol", "Tramadol",
-                       "Tramadolo", "Zolpidem tartrate", "Zolpidem", "Magnésio", "Magnesia"])
-    dic = pd.Series({"X": "Sertralina", "Y": "Amlodipina", "Z": "Tramadol", "W": "Magnésio"})
-    u, via = unificar_nomes(nomes, dic)
-    assert list(u) == ["Sertralina"] * 3 + ["Amlodipina"] * 3 + ["Tramadol"] * 3 + ["Zolpidem"] * 2 + ["Magnésio", "Magnesia"]
-    assert via["Sertraline"] == "nome internacional ou grafia"
-    assert via["Zolpidem tartrate"] == "mesma grafia ou sal"
 
 
-def test_vacinas_sem_versao_e_plataforma():
-    u, _ = unificar_nomes(pd.Series(["Comirnaty", "Comirnaty original", "Spikevax", "COVID-19 vaccine NRVV Ad",
-                                     "COVID-19 vaccine NRVV Ad (ChAdOx1 nCoV-19)", "Semaglutide"]), pd.Series(dtype=str))
-    assert list(u) == ["Comirnaty (Pfizer, versão não especificada)", "Comirnaty original (Pfizer)",
-                       "Spikevax (Moderna, versão não especificada)", "COVID-19 vaccine NRVV Ad",
-                       "Vacina COVID-19 AstraZeneca (ChAdOx1)", "Semaglutida"]
 
 
-def test_unificar_nomes():
-    dic = pd.Series({"Marevan": "Varfarina sódica", "Ozempic": "Semaglutida"})
-    nomes = pd.Series(["Marevan", "Varfarina", "Ozempic", "Acido Folico", "Acido folico", "Acido folico",
-                       "Vaxzevria", "COVID-19 vaccine AstraZeneca", "COVID-19 vaccine"])
-    u, via = unificar_nomes(nomes, dic)
-    assert list(u) == ["Varfarina"] * 2 + ["Semaglutida"] + ["Acido folico"] * 3 \
-        + ["Vacina COVID-19 AstraZeneca (ChAdOx1)"] * 2 + ["COVID-19 vaccine"]
-    assert via["Marevan"] == "dicionário Anvisa"
-    assert via["Vaxzevria"] == "lista revisada"
-    assert via["Acido Folico"] == "mesma grafia ou sal"
 
 
-def test_nome_sem_fabricante_nao_e_agrupado():
-    u, _ = unificar_nomes(pd.Series(["COVID-19 vaccine", "Vacina COVID-19 (recombinante)"]), pd.Series(dtype=str))
-    assert list(u) == ["COVID-19 vaccine", "Vacina COVID-19 (recombinante)"]
 
 
 def test_local_de_administracao():
@@ -81,31 +47,54 @@ def test_auditoria_cega():
     # dissódico é sal; éster depois do fármaco vira a forma usual
     assert principio("Fosfato Dissodico de Betametasona") == "Fosfato de betametasona"
     assert principio("Betametasona dipropionato") == "Dipropionato de betametasona"
-    # Clopin (clopidogrel), Clopine (clozapina), Clopina (incerta): nenhum se funde
-    u, _ = unificar_nomes(pd.Series(["Clopin", "Clopina", "Clopine"]), pd.Series(dtype=str))
+    # Clopin (clopidogrel), Clopine (clozapina), Clopina (incerta): sem princípio registrado, nenhum se funde
+    u, _ = agrupar(pd.Series(["Clopin", "Clopina", "Clopine"]), pd.Series([None] * 3))
     assert list(u) == ["Clopin", "Clopina", "Clopine"]
-    # vacina inativada sem fabricante não é atribuída
-    u, _ = unificar_nomes(pd.Series(["Vacina adsorvida COVID-19 (inativada)"]), pd.Series(dtype=str))
-    assert list(u) == ["Vacina adsorvida COVID-19 (inativada)"]
 
 
 def test_sem_certeza_nao_funde():
     # marcas parecidas fora do dicionário não se fundem pelo radical
-    u, _ = unificar_nomes(pd.Series(["Doren", "Dorene", "Levozin", "Levozine"]), pd.Series(dtype=str))
+    u, _ = agrupar(pd.Series(["Doren", "Dorene", "Levozin", "Levozine"]), pd.Series([None] * 4))
     assert list(u) == ["Doren", "Dorene", "Levozin", "Levozine"]
     # trihidrato é hidrato; combinação com "+" é normalizada por componente
     assert principio("Amoxicilina trihidrato|Clavulanato de potássio") == principio("Amoxicilina tri-hidratada|Clavulanato de potássio")
     assert principio("Betametasona dipropionato + betametasona fosfato disodico") ==         principio("Fosfato dissodico de betametasona + dipropionato de betametasona")
 
 
-def test_ambiguo_nao_funde_pelo_radical():
-    med = pd.DataFrame({"NOME_MEDICAMENTO_WHODRUG": ["Etoposide", "Etoposide", "Dipirona", "Dipirona"],
-                        "PRINCIPIOS_ATIVOS_WHODRUG": ["Fosfato de etoposídeo", "Etoposídeo", "Dipirona", "Cafeína|Dipirona"]})
-    dic = pd.Series({"Etoposide": "Fosfato de etoposídeo", "Vepesid": "Etoposídeo", "Dipirona": "Dipirona", "Novalgina": "Dipirona"})
-    u, _ = unificar_nomes(pd.Series(["Etoposide", "Vepesid", "Dipirona", "Novalgina"]), dic, ambiguos(med))
-    assert list(u) == ["Etoposide", "Etoposídeo", "Dipirona", "Dipirona"]
 
 
 def test_sal_de_mineral_nao_e_removido():
     assert principio("Sulfato de magnesio") != principio("Magnesio citrato")
     assert principio("Sulfato de potássio") == "Sulfato de potássio"
+
+
+def test_grupo_vem_do_principio_registrado_na_linha():
+    nomes = pd.Series(["Taxilan", "Taxilan", "Remicade", "Vancomicina", "Vancomycin", "Meropenem", "Meronem", "Humira"])
+    princ = pd.Series(["Paclitaxel", "Perazine dimalonate", "Infliximabe", "Cloridrato de vancomicina", "Vancomycin",
+                       "Meropenem sodium carbonate", "Meropeném tri-hidratado", "Adalimumab adaz"])
+    u, via = agrupar(nomes, princ)
+    assert u[0] != u[1]  # mesmo nome, fármacos diferentes
+    assert u[3] == u[4] == "Vancomicina"
+    assert u[5] == u[6]
+    assert u[7] == "Adalimumab"
+    assert set(via) == {"princípio ativo registrado"}
+
+
+def test_correcao_pela_bula():
+    u, via = agrupar(pd.Series(["Dotarem", "Clariscan"]), pd.Series(["Gadobenato de dimeglumina", "Gadobenato de dimeglumina"]))
+    assert list(u) == ["Gadoterato de meglumina"] * 2
+    assert via[0] == "correção pela bula"
+
+
+def test_sem_principio_usa_lista_ou_nome():
+    u, via = agrupar(pd.Series(["Ozempic", "Semaglutida", "Xpto"]), pd.Series([None, "Semaglutida", None]))
+    assert list(u) == ["Semaglutida", "Semaglutida", "Xpto"]
+    assert via[0].endswith("lista revisada")
+
+
+def test_sais_hidratos_e_grafias():
+    assert principio("Furosemida sodicá") == "Furosemida"
+    assert principio("Ceftriaxona dissódica hemieptaidratada") == "Ceftriaxona"
+    assert principio("Metamizol de magnésio") == "Dipirona"
+    assert principio("Lithium carbonate") == "Lithium carbonate"
+    assert principio("Docetaxol") == principio("Docetaxel tri-hidratado")

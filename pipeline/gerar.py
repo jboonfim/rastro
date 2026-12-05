@@ -3,12 +3,13 @@
 Uso, na raiz do projeto:  python -m pipeline.gerar
 """
 import json
+import shutil
 from datetime import date
 
 import pandas as pd
 
-from .agrupamento import chave, principio, raiz, slug, unificar_nomes, unificar_termos
-from .dados import RAIZ, dicionario_meddra, dicionario_principios, ler
+from .agrupamento import agrupar, chave, slug, unificar_termos
+from .dados import RAIZ, dicionario_meddra, ler, linhas_fisicas
 from .medidas import criterios, signals
 
 OUT = RAIZ / "site" / "data"
@@ -30,8 +31,8 @@ VALIDACAO = [
 # vitrine: fora erros de produto/medicação e circunstâncias, que são ruído de qualidade e não de segurança clínica
 RUIDO = "Lesões, intoxicações|Problemas com produtos|Problemas relacionados ao produto|Circunstâncias sociais|Procedimentos"
 
-
 FAIXAS = ["Menor que 1 ano", "1 a 11 anos", "12 a 17 anos", "18 a 44 anos", "45 a 64 anos", "65 anos ou mais", "Não informado"]
+VAZIO = ["", "None", "Desconhecido", "Não Informado", "Não informado"]
 
 
 def faixa_etaria(idade):
@@ -46,10 +47,14 @@ def faixas(s):
 
 
 def counts(s, top=None):
-    # campo com vários valores conta cada um; ausente aparece como "Não informado" para a soma fechar com o total
-    v = s.fillna("").str.split("|").explode().str.strip()
-    v = v.mask(v.isin(["", "None", "Desconhecido", "Não Informado", "Não informado"]), "Não informado").value_counts()
+    """Notificações por categoria. Campo com vários valores ('|') conta cada categoria uma vez por notificação."""
+    v = s.fillna("").str.split("|").map(lambda xs: list(dict.fromkeys(x.strip() for x in xs))).explode()
+    v = v.mask(v.isin(VAZIO), "Não informado").value_counts()
     return {k: int(x) for k, x in (v.head(top) if top else v).items()}
+
+
+def data_br(s):
+    return pd.to_datetime(s.str[:10], format="%m/%d/%Y", errors="coerce")
 
 
 def duplicatas_possiveis(ids):
@@ -61,63 +66,105 @@ def duplicatas_possiveis(ids):
     return int(d.duplicated(campos).sum())
 
 
+def reacoes(ids_validos):
+    """Uma linha por notificação e PT, com gravidade e óbito do próprio evento (VigiMed_Reacoes.csv).
+    As poucas notificações ausentes dessa tabela usam a lista de reações e a gravidade agregada da notificação."""
+    llt2pt, soc_of = dicionario_meddra()
+    rx = ler("VigiMed_Reacoes.csv", ["IDENTIFICACAO_NOTIFICACAO", "REACAO_EVTO_ADVERSO_MEDDRA_LLT", "PT", "GRAVE", "DESFECHO"])
+    rx = rx[rx.IDENTIFICACAO_NOTIFICACAO.isin(ids_validos)]
+    rx["PT"] = rx.PT.fillna(rx.REACAO_EVTO_ADVERSO_MEDDRA_LLT.map(llt2pt)).fillna(rx.REACAO_EVTO_ADVERSO_MEDDRA_LLT)
+    rx["grave"] = rx.GRAVE.eq("Sim")
+    rx["fatal"] = rx.DESFECHO.fillna("").str.contains("Fatal")
+    rx = rx.dropna(subset=["PT"])[["IDENTIFICACAO_NOTIFICACAO", "PT", "grave", "fatal"]]
+
+    faltam = set(ids_validos) - set(rx.IDENTIFICACAO_NOTIFICACAO)
+    rn = ler("VigiMed_Notificacoes.csv", ["IDENTIFICACAO_NOTIFICACAO", "REACAO_EVENTO_ADVERSO_MEDDRA", "GRAVE", "DESFECHO"])
+    rn = rn[rn.IDENTIFICACAO_NOTIFICACAO.isin(faltam)].dropna(subset=["REACAO_EVENTO_ADVERSO_MEDDRA"])
+    rn = rn.drop_duplicates("IDENTIFICACAO_NOTIFICACAO")
+    rn["grave"] = rn.GRAVE.fillna("").str.contains("Sim")
+    rn["fatal"] = rn.DESFECHO.fillna("").str.contains("Fatal")
+    rn = rn.assign(LLT=rn.REACAO_EVENTO_ADVERSO_MEDDRA.str.split("|")).explode("LLT")
+    rn["LLT"] = rn.LLT.str.strip()
+    rn = rn[rn.LLT.ne("")]
+    rn["PT"] = rn.LLT.map(llt2pt).fillna(rn.LLT)
+    r = pd.concat([rx, rn[["IDENTIFICACAO_NOTIFICACAO", "PT", "grave", "fatal"]]], ignore_index=True)
+
+    r["PT_ORIG"] = r.PT
+    r["PT"] = unificar_termos(r.PT)
+    # termo renomeado herda a classe de órgão do termo original (são todos do mesmo HLGT e SOC)
+    novos = r.loc[r.PT != r.PT_ORIG, ["PT", "PT_ORIG"]].drop_duplicates("PT")
+    soc_of = pd.concat([soc_of, pd.Series(novos.PT_ORIG.map(soc_of).values, index=novos.PT.values)])
+    soc_of = soc_of[~soc_of.index.duplicated()].dropna()
+    agrupados = r.groupby("PT").PT_ORIG.nunique()
+    agrupados = set(agrupados[agrupados > 1].index)
+    r_orig = r.loc[r.PT.isin(agrupados), ["IDENTIFICACAO_NOTIFICACAO", "PT", "PT_ORIG"]].drop_duplicates()
+    r = r.groupby(["IDENTIFICACAO_NOTIFICACAO", "PT"], as_index=False)[["grave", "fatal"]].max()
+    return r, r_orig, soc_of, len(faltam)
+
+
+def conciliacao(drugs_todos, ids_universo, grupos_ids):
+    """Para cada grupo, o número 'como o VigiMed registra' (princípio exatamente como codificado, sem agrupar,
+    critério do painel da Anvisa) e, notificação por notificação, de onde vem a diferença para o grupo do Rastro."""
+    por_p = drugs_todos.groupby("PRINCIPIOS_ATIVOS_WHODRUG").IDENTIFICACAO_NOTIFICACAO.agg(set)
+    principal = drugs_todos[drugs_todos.IDENTIFICACAO_NOTIFICACAO.isin(ids_universo)] \
+        .groupby(["DRUG", "PRINCIPIOS_ATIVOS_WHODRUG"]).IDENTIFICACAO_NOTIFICACAO.nunique() \
+        .sort_values(ascending=False).reset_index().drop_duplicates("DRUG").set_index("DRUG").PRINCIPIOS_ATIVOS_WHODRUG
+    out = {}
+    for grupo, G in grupos_ids.items():
+        if grupo not in principal.index:
+            continue
+        p0 = principal[grupo]
+        A = por_p[p0]
+        fora = A - ids_universo
+        outro = (A & ids_universo) - G
+        somadas = G - A
+        outras = drugs_todos[drugs_todos.IDENTIFICACAO_NOTIFICACAO.isin(somadas) & (drugs_todos.DRUG == grupo)] \
+            .groupby(drugs_todos.PRINCIPIOS_ATIVOS_WHODRUG.fillna("(sem princípio registrado)")).IDENTIFICACAO_NOTIFICACAO.nunique() \
+            .sort_values(ascending=False)
+        out[grupo] = {"principio": p0, "n": len(A), "sem_reacao": len(fora), "outro_grupo": len(outro), "somadas": len(somadas),
+                      "outras": [{"nome": k, "n": int(v)} for k, v in outras.head(8).items()]}
+        assert len(A) - len(fora) - len(outro) + len(somadas) == len(G), grupo
+    return out
+
+
 def main():
-    n = ler("VigiMed_Notificacoes.csv", ["IDENTIFICACAO_NOTIFICACAO", "DATA_INCLUSAO_SISTEMA",
+    n = ler("VigiMed_Notificacoes.csv", ["IDENTIFICACAO_NOTIFICACAO", "DATA_INCLUSAO_SISTEMA", "DATA_ULTIMA_ATUALIZACAO",
                                          "SEXO", "IDADE_MOMENTO_REACAO", "NOTIFICADOR", "TIPO_ENTRADA_VIGIMED", "UF"])
     n = n.dropna(subset=["IDENTIFICACAO_NOTIFICACAO"]).drop_duplicates("IDENTIFICACAO_NOTIFICACAO")
     n["ANO"] = n.DATA_INCLUSAO_SISTEMA.str[6:10]
     n["FAIXA"] = faixa_etaria(n.IDADE_MOMENTO_REACAO)
-    # só o papel "Suspeito", mesmo critério do painel da Anvisa
+    ids_n = set(n.IDENTIFICACAO_NOTIFICACAO)
+
     med = ler("VigiMed_Medicamentos.csv", ["IDENTIFICACAO_NOTIFICACAO", "RELACAO_MEDICAMENTO_EVENTO", "NOME_MEDICAMENTO_WHODRUG",
                                               "PRINCIPIOS_ATIVOS_WHODRUG"])
-    drugs = med[med.RELACAO_MEDICAMENTO_EVENTO.isin(PAPEIS_SUSPEITOS)].rename(columns={"NOME_MEDICAMENTO_WHODRUG": "DRUG"})
-    drugs["DRUG"] = drugs.DRUG.str.strip()
-    drugs = drugs[drugs.DRUG.notna() & drugs.DRUG.ne("") & drugs.DRUG.ne("None")][["IDENTIFICACAO_NOTIFICACAO", "DRUG", "PRINCIPIOS_ATIVOS_WHODRUG"]]
-    sem_suspeito = int((~n.IDENTIFICACAO_NOTIFICACAO.isin(drugs.IDENTIFICACAO_NOTIFICACAO)).sum())
-    drugs["ORIG"] = drugs.DRUG
-    drugs["DRUG"], via_nome = unificar_nomes(drugs.DRUG, *dicionario_principios())
-    # como o painel da Anvisa conta: princípio ativo exatamente como registrado, sem agrupar
-    no_painel = drugs[drugs.IDENTIFICACAO_NOTIFICACAO.isin(n.IDENTIFICACAO_NOTIFICACAO)]
-    n_painel = no_painel.groupby("PRINCIPIOS_ATIVOS_WHODRUG").IDENTIFICACAO_NOTIFICACAO.nunique()
-    # princípio de outro fármaco em menos de 1% do grupo é erro de cadastro (Taxilan registrado como sucralfato)
-    no_grupo = no_painel.groupby(["DRUG", "PRINCIPIOS_ATIVOS_WHODRUG"]).IDENTIFICACAO_NOTIFICACAO.nunique()
-    tam = no_painel.groupby("DRUG").IDENTIFICACAO_NOTIFICACAO.nunique()
-    anvisa = {}
-    for (grupo, p), q in no_grupo.items():
-        if raiz(chave(principio(p))) == raiz(chave(principio(grupo))) or q >= 0.01 * tam[grupo]:
-            anvisa.setdefault(grupo, []).append({"nome": p, "n": int(n_painel[p])})
-    anvisa = {g: sorted(v, key=lambda x: -x["n"]) for g, v in anvisa.items()}
+    fisicas = linhas_fisicas("VigiMed_Medicamentos.csv")
+    if len(med) != fisicas:
+        raise SystemExit(f"VigiMed_Medicamentos.csv: {len(med)} registros lidos para {fisicas} linhas. Leitura corrompida.")
+    sus = med[med.RELACAO_MEDICAMENTO_EVENTO.isin(PAPEIS_SUSPEITOS) & med.IDENTIFICACAO_NOTIFICACAO.isin(ids_n)].copy()
+    sus["ORIG"] = sus.NOME_MEDICAMENTO_WHODRUG.str.strip().replace({"None": None, "": None})
+    sus["PRINCIPIOS_ATIVOS_WHODRUG"] = sus.PRINCIPIOS_ATIVOS_WHODRUG.str.strip().replace({"None": None, "": None})
+    com_suspeito = set(sus.IDENTIFICACAO_NOTIFICACAO)
+    drugs = sus[sus.ORIG.notna() | sus.PRINCIPIOS_ATIVOS_WHODRUG.notna()].copy()
+    drugs["ORIG"] = drugs.ORIG.fillna(drugs.PRINCIPIOS_ATIVOS_WHODRUG)
+    drugs["DRUG"], drugs["VIA"] = agrupar(drugs.ORIG, drugs.PRINCIPIOS_ATIVOS_WHODRUG)
+    identificados = set(drugs.IDENTIFICACAO_NOTIFICACAO)
 
-    # Reações vêm de Notificacoes (cobre 2018–hoje); o VigiMed_Reacoes.csv baixado para em 2022, então serve só
-    # de dicionário LLT -> PT/SOC do MedDRA (cobre ~98,6% dos termos; o resto entra como está, sem SOC).
-    llt2pt, soc_of = dicionario_meddra()
-    rn = ler("VigiMed_Notificacoes.csv", ["IDENTIFICACAO_NOTIFICACAO", "REACAO_EVENTO_ADVERSO_MEDDRA", "GRAVE", "DESFECHO"])
-    rn = rn.dropna(subset=["IDENTIFICACAO_NOTIFICACAO", "REACAO_EVENTO_ADVERSO_MEDDRA"]).drop_duplicates("IDENTIFICACAO_NOTIFICACAO")
-    # shortcut: gravidade/óbito é por notificação (não por reação) — as listas com '|' não são confiáveis para alinhar posição a posição.
-    rn["grave"] = rn.GRAVE.fillna("").str.contains("Sim")
-    rn["fatal"] = rn.DESFECHO.fillna("").str.contains("Fatal")
-    r = rn.assign(LLT=rn.REACAO_EVENTO_ADVERSO_MEDDRA.str.split("|")).explode("LLT")
-    r["LLT"] = r.LLT.str.strip()
-    r = r[r.LLT.ne("")]
-    r["PT"] = r.LLT.map(llt2pt).fillna(r.LLT)
-    r["PT_ORIG"] = r.PT
-    r["PT"] = unificar_termos(r.PT)
-    agrupados = r.groupby("PT").PT_ORIG.nunique()
-    agrupados = set(agrupados[agrupados > 1].index)
-    soc_of = pd.concat([soc_of, pd.Series({g: soc_of.get(r.PT_ORIG[r.PT == g].iloc[0], "") for g in agrupados})])
-    soc_of = soc_of[~soc_of.index.duplicated()]
-    r_orig = r.loc[r.PT.isin(agrupados), ["IDENTIFICACAO_NOTIFICACAO", "PT", "PT_ORIG"]].drop_duplicates()
-    r = r[["IDENTIFICACAO_NOTIFICACAO", "PT", "grave", "fatal"]].drop_duplicates(["IDENTIFICACAO_NOTIFICACAO", "PT"])
+    r, r_orig, soc_of, sem_tabela_reacoes = reacoes(identificados)
+    ids = identificados & set(r.IDENTIFICACAO_NOTIFICACAO)  # universo: notificação com medicamento suspeito E reação
+    exclusoes = {"total_arquivo": len(ids_n), "sem_suspeito": len(ids_n - com_suspeito),
+                 "suspeito_sem_identificacao": len(com_suspeito - identificados), "sem_reacao": len(identificados - ids),
+                 "reacoes_pela_notificacao": sem_tabela_reacoes}
 
-    ids = set(drugs.IDENTIFICACAO_NOTIFICACAO) & set(r.IDENTIFICACAO_NOTIFICACAO)  # universo: notificações com droga E reação
+    drugs_todos = drugs
     drugs = drugs[drugs.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
-    # quais nomes originais formam cada grupo, com quantas notificações cada um (já dentro do universo analisado)
-    por_nome = drugs.groupby(["DRUG", "ORIG"]).IDENTIFICACAO_NOTIFICACAO.nunique()
+    # quais nomes originais formam cada grupo, com quantas notificações cada um
+    por_nome = drugs.groupby(["DRUG", "ORIG"]).agg(n=("IDENTIFICACAO_NOTIFICACAO", "nunique"), via=("VIA", lambda v: v.mode().iloc[0]))
     nomes_unidos = {}
-    for (grupo, orig), q in por_nome.items():
-        nomes_unidos.setdefault(grupo, []).append({"nome": orig, "n": int(q), "via": via_nome[orig]})
+    for (grupo, orig), row in por_nome.iterrows():
+        nomes_unidos.setdefault(grupo, []).append({"nome": orig, "n": int(row.n), "via": row.via})
     nomes_unidos = {g: sorted(v, key=lambda x: -x["n"]) for g, v in nomes_unidos.items() if len(v) > 1 or v[0]["nome"] != g}
     drugs = drugs[["IDENTIFICACAO_NOTIFICACAO", "DRUG"]].drop_duplicates()  # duas grafias na mesma notificação contam uma vez
+    grupos_ids = drugs.groupby("DRUG").IDENTIFICACAO_NOTIFICACAO.agg(set)
     r = r[r.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
     r_orig = r_orig[r_orig.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
     n = n[n.IDENTIFICACAO_NOTIFICACAO.isin(ids)].set_index("IDENTIFICACAO_NOTIFICACAO")
@@ -136,24 +183,26 @@ def main():
     b = n_drug.reindex(pairs.DRUG).values - a
     c = n_event.reindex(pairs.PT).values - a
     d = N - a - b - c
+    # c = 0: o evento só aparece com este medicamento e PRR/ROR não existem; fica de fora e é contado
     ok = (b > 0) & (c > 0)
+    sem_comparacao = int((~ok).sum())
     pairs = pairs[ok].copy()
     for k, v in signals(a[ok], b[ok], c[ok], d[ok]).items():
         pairs[k] = v
     pairs["evans"], pairs["ror_s"], pairs["bcpnn"], pairs["consenso"] = criterios(pairs.prr, pairs.chi2, pairs.a, pairs.ror_lo, pairs.ic025)
     pairs["sinal"] = pairs.evans
 
-    # ano por par (para tendência do evento)
     joined = joined.join(n.ANO, on="IDENTIFICACAO_NOTIFICACAO")
     ano_par = joined.groupby(["DRUG", "PT", "ANO"]).size()
-    # termos MedDRA originais por par, para mostrar de onde vêm os casos de um evento agrupado
     termo_par = dk.merge(r_orig, on="IDENTIFICACAO_NOTIFICACAO").groupby(["DRUG", "PT", "PT_ORIG"]).IDENTIFICACAO_NOTIFICACAO.nunique()
     termo_par = {k: [{"termo": t, "n": int(q)} for t, q in v.droplevel([0, 1]).sort_values(ascending=False).items()]
                  for k, v in termo_par.groupby(level=[0, 1])}
+    conc = conciliacao(drugs_todos, ids, grupos_ids)
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    for f in OUT.glob("*.json"):
-        f.unlink()
+    # grava num diretório novo e só troca no fim: uma falha no meio não apaga os dados publicados
+    tmp = OUT.with_name("data.novo")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
     index, usados = [], set()
     co = dk.merge(drugs, on="IDENTIFICACAO_NOTIFICACAO", suffixes=("", "_co"))
     co = co[co.DRUG != co.DRUG_co].groupby(["DRUG", "DRUG_co"]).size()
@@ -177,8 +226,8 @@ def main():
                 "pt": row.PT, "soc": soc_of.get(row.PT, ""), "n": int(row.a), "esperado": round(row.esperado, 2),
                 "n_evento": int(n_event[row.PT]), "grave": int(row.grave), "fatal": int(row.fatal),
                 "prr": round(row.prr, 2), "prr_ic": [round(row.prr_lo, 2), round(row.prr_hi, 2)],
-                "ror": round(row.ror, 2), "ror_ic": [round(row.ror_lo, 2), round(row.ror_hi, 2)],
-                "chi2": round(row.chi2, 1), "ic": round(row.ic, 2), "ic025": round(row.ic025, 2),
+                "ror": round(row.ror, 2), "ror_ic": [round(row.ror_lo, 3), round(row.ror_hi, 2)],
+                "chi2": round(row.chi2, 1), "ic": round(row.ic, 3), "ic025": round(row.ic025, 3),
                 "evans": bool(row.evans), "ror_s": bool(row.ror_s), "bcpnn": bool(row.bcpnn),
                 "consenso": int(row.consenso), "sinal": bool(row.sinal),
                 "anos": {k: int(v) for k, v in ae.items()},
@@ -191,9 +240,9 @@ def main():
             "grave": int(gv.grave.sum()), "fatal": int(gv.fatal.sum()),
             "co": {k: int(v) for k, v in co.loc[drug].sort_values(ascending=False).head(8).items()} if drug in co.index.get_level_values(0) else {},
         }
-        (OUT / f"{s}.json").write_text(json.dumps({"drug": drug, "n_drug": int(n_drug[drug]), "N": N, "perfil": perfil, "eventos": eventos,
+        (tmp / f"{s}.json").write_text(json.dumps({"drug": drug, "n_drug": int(n_drug[drug]), "N": N, "perfil": perfil, "eventos": eventos,
                                                    **({"nomes": nomes_unidos[drug]} if drug in nomes_unidos else {}),
-                                                   "anvisa": anvisa.get(drug, [])},
+                                                   **({"vigimed": conc[drug]} if drug in conc else {})},
                                                   ensure_ascii=False), encoding="utf-8")
         index.append({"drug": drug, "slug": s, "n": int(n_drug[drug]), "sinais": int(g.sinal.sum()),
                       "fortes": int((g.consenso == 3).sum()), "nomes": [x["nome"] for x in nomes_unidos.get(drug, []) if x["nome"] != drug]})
@@ -208,23 +257,34 @@ def main():
         validacao.append({"drug": m.DRUG.iloc[0] if len(m) else drug, "slug": slug_of.get(m.DRUG.iloc[0]) if len(m) else slug_of.get(drug), "pt": pt, "ref": ref,
                           "n": int(row.a) if row is not None else 0,
                           "prr": round(row.prr, 2) if row is not None else None,
-                          "ic025": round(row.ic025, 2) if row is not None else None,
+                          "ic025": round(row.ic025, 3) if row is not None else None,
                           "consenso": int(row.consenso) if row is not None else 0})
+    inclusao, atualizacao = data_br(n.DATA_INCLUSAO_SISTEMA), data_br(n.DATA_ULTIMA_ATUALIZACAO)
     geral = {
-        "N": N, "gerado": date.today().isoformat(), "n_pares": int(len(pairs)), "n_sinais": int(pairs.sinal.sum()),
-        "n_fortes": int((pairs.consenso == 3).sum()), "sem_suspeito": sem_suspeito,
+        "N": N, "gerado": date.today().isoformat(),
+        "cobertura": {"inclusao_ate": inclusao.max().date().isoformat(), "atualizacao_ate": atualizacao.max().date().isoformat()},
+        "n_pares": int(len(pairs)), "n_sinais": int(pairs.sinal.sum()), "n_fortes": int((pairs.consenso == 3).sum()),
+        "pares_sem_comparacao": sem_comparacao, "exclusoes": exclusoes, "sem_suspeito": exclusoes["sem_suspeito"],
         "duplicatas_possiveis": duplicatas_possiveis(ids),
         "anos": dict(sorted(counts(n.ANO).items())), "sexo": counts(n.SEXO), "idade": faixas(n.FAIXA),
         "notificador": counts(n.NOTIFICADOR, 6), "uf": counts(n.UF), "entrada": counts(n.TIPO_ENTRADA_VIGIMED),
         "soc": {k: int(v) for k, v in r.merge(soc_of.rename("SOC"), left_on="PT", right_index=True).drop_duplicates(["IDENTIFICACAO_NOTIFICACAO", "SOC"]).SOC.value_counts().head(12).items()},
         "grave": int(notif_grave.grave.sum()), "fatal": int(notif_grave.fatal.sum()),
-        "top_sinais": [{"drug": x.DRUG, "slug": slug_of[x.DRUG], "pt": x.PT, "n": int(x.a), "prr": round(x.prr, 1), "ic025": round(x.ic025, 2)}
+        "top_sinais": [{"drug": x.DRUG, "slug": slug_of[x.DRUG], "pt": x.PT, "n": int(x.a), "prr": round(x.prr, 1), "ic025": round(x.ic025, 3)}
                        for x in top_sinais.itertuples()],
         "validacao": validacao,
     }
-    (OUT / "index.json").write_text(json.dumps({**geral, "drugs": sorted(index, key=lambda x: -x["n"])}, ensure_ascii=False), encoding="utf-8")
-    print(f"fora (sem medicamento suspeito): {sem_suspeito}; possíveis duplicatas (não removidas): {geral['duplicatas_possiveis']}")
+    (tmp / "index.json").write_text(json.dumps({**geral, "drugs": sorted(index, key=lambda x: -x["n"])}, ensure_ascii=False), encoding="utf-8")
+    antigo = OUT.with_name("data.antigo")
+    shutil.rmtree(antigo, ignore_errors=True)
+    if OUT.exists():
+        OUT.rename(antigo)
+    tmp.rename(OUT)
+    shutil.rmtree(antigo, ignore_errors=True)
+
+    print(f"exclusões: {exclusoes}; pares sem comparação (c=0): {sem_comparacao}; possíveis duplicatas: {geral['duplicatas_possiveis']}")
     print(f"N={N} notificações, {len(index)} medicamentos, {int(pairs.sinal.sum())} sinais (Evans), {geral['n_fortes']} com consenso 3/3")
+    print(f"graves {geral['grave']}, óbitos {geral['fatal']}; cobertura {geral['cobertura']}")
     for v in validacao:
         print(f"  {v['drug']:14} {v['pt']:28} n={v['n']:3} PRR={v['prr']} IC025={v['ic025']} consenso={v['consenso']}/3")
 
