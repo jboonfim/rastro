@@ -2,7 +2,7 @@
 
 Detecção de sinais de segurança de medicamentos com os dados abertos do **VigiMed**, o sistema de notificação de eventos adversos da Anvisa.
 
-Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobre todas as notificações e calcula três medidas de desproporcionalidade usadas por agências reguladoras: **PRR**, **ROR** e **IC bayesiano (BCPNN)**. O resultado é um site estático onde é possível buscar um medicamento, ver quais eventos aparecem mais do que o esperado e abrir o cálculo de cada sinal.
+Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobre todas as notificações e calcula três medidas de desproporcionalidade usadas por agências reguladoras: **PRR**, **ROR** e **IC** (componente de informação do BCPNN, com o intervalo pela aproximação analítica de Norén, não a versão bayesiana completa). O resultado é um site estático onde é possível buscar um medicamento, ver quais eventos aparecem mais do que o esperado e abrir o cálculo de cada sinal.
 
 > Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.
 
@@ -11,11 +11,11 @@ Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobr
 | | |
 |---|---|
 | Notificações analisadas | 349.774 |
-| Medicamentos (agrupados por princípio ativo) | 1.051 |
-| Pares com sinal pelo critério de Evans | 33.912 |
-| Pares com concordância dos três métodos (3/3) | 28.797 |
+| Medicamentos (agrupados por princípio ativo) | 1.047 |
+| Pares com sinal pelo critério de Evans | 33.833 |
+| Pares com concordância dos três métodos (3/3) | 28.734 |
 
-Base: arquivos abertos do VigiMed com notificações incluídas até 13/09/2026. Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). Se a leitura de algum arquivo não bater com o número de linhas, o pipeline para sem tocar nos dados publicados.
+Base: arquivos abertos do VigiMed com notificações incluídas até 13/09/2026. Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). O pipeline para sem tocar nos dados publicados se a leitura de algum dos três arquivos não bater com o número de linhas, se as exclusões não fecharem com o N ou se um controle positivo cair abaixo de 2/3. Os testes (`pytest`) são separados e devem ser rodados depois de gerar, porque conferem os JSON gerados.
 
 ## Como rodar
 
@@ -35,19 +35,19 @@ documentos/VigiMed_Medicamentos.csv
 
 Os CSVs não estão no repositório: o de notificações passa de 100 MB, o limite do GitHub.
 
-**2. Testes.**
-
-```bash
-python -m pytest
-```
-
-**3. Gerar os dados do site** (leva alguns minutos):
+**2. Gerar os dados do site** (leva alguns minutos):
 
 ```bash
 python -m pipeline.gerar
 ```
 
 Os arquivos saem em `site/data/`.
+
+**3. Testes** (conferem as fórmulas, a leitura dos CSVs e os JSON recém-gerados):
+
+```bash
+python -m pytest
+```
 
 **4. Abrir o site.** Ele lê os JSON por `fetch`, então precisa de um servidor local:
 
@@ -127,18 +127,18 @@ Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a
 
 ### Conferência com o painel da Anvisa
 
-O [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia) (Power BI) foi conferido pela API pública de leitura do Power BI em 05/12/2026. Ele aplica três filtros fixos: medicamento com papel "Suspeito", notificação enviada ao VigiLyze e exclusão de ensaios clínicos (COPEC). Os arquivos abertos já vêm com os dois últimos aplicados; o Rastro aplica o primeiro.
+O [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia) (Power BI) foi conferido pela API pública de leitura do Power BI em 05/12/2026. A estrutura do relatório tem três filtros fixos: medicamento com papel "Suspeito", notificação enviada ao VigiLyze e exclusão de ensaios clínicos (COPEC). O Rastro aplica o primeiro. Os arquivos abertos não trazem os campos dos outros dois, então não dá para conferir só por eles se esses filtros já vêm aplicados.
 
 A diferença que sobra tem duas causas, ambas medidas no próprio modelo do painel:
 
-1. **Casos repetidos.** O card de total conta casos distintos pela "Identificação única no mundo". Quando uma empresa envia o mesmo caso mais de uma vez, as notificações têm IDs diferentes no VigiMed e o mesmo ID mundial. O painel conta uma vez; o arquivo aberto **não traz esse campo**, então o Rastro não tem como juntar.
+1. **Casos repetidos.** Nas consultas por "Identificação única no mundo", IDs mundiais com 2 ou 3 notificações aparecem contados uma vez na medida "Total de notificações". Quando uma empresa envia o mesmo caso mais de uma vez, as notificações têm IDs diferentes no VigiMed e o mesmo ID mundial. O arquivo aberto **não traz esse campo**, então o Rastro não tem como juntar. As consultas por ID mundial são amostras de 500 IDs, só de Infliximabe e Golimumabe, e a fórmula da medida não é pública: é evidência compatível com essa regra, não a reconstrução completa do painel.
 2. **Data.** O painel foi atualizado em 16/11/2026; o arquivo aberto vai até 13/09/2026.
 
 | | Notificações |
 |---|---|
 | Painel, sem descontar repetidas | 357.278 |
 | Painel, casos repetidos pelo ID mundial | − 6.929 |
-| Painel, card de total | 348.373 |
+| Painel, card de total (Total de notificações) | 348.373 |
 | Arquivo aberto com ao menos um suspeito | 350.890 |
 | Rastro (suspeito identificado e reação registrada) | 349.774 |
 
@@ -149,7 +149,7 @@ Por princípio ativo (mesmo princípio exatamente como codificado):
 | Infliximabe | 11.878 | 12.867 | 12.867 |
 | Golimumabe | 4.154 | 4.297 | 4.322 |
 
-Dos 38 princípios consultados (infliximabe, golimumabe, dipirona, semaglutida, morfina, varfarina, vancomicina e combinações), 29 dão exatamente o mesmo número no card do painel e no arquivo, e outros 7 diferem em 1 a 17 notificações. O Infliximabe e o Golimumabe, da Janssen, concentram os envios repetidos pela empresa. As fórmulas internas das medidas do painel não são públicas, e elas não somam exatamente entre si, então a conta acima é uma conferência, não uma reconstrução do painel.
+Dos 38 princípios consultados (infliximabe, golimumabe, dipirona, semaglutida, morfina, varfarina, vancomicina e combinações), 29 dão exatamente o mesmo número na medida "Total de notificações Ponte" do painel (igual à do card nos três princípios em que as duas foram consultadas) e no arquivo de medicamentos, e outros 7 diferem em 1 a 17 notificações. Os números do "arquivo aberto" acima contam todas as notificações do arquivo de medicamentos. No Rastro entram só as que também estão no arquivo de notificações e têm reação: Infliximabe 12.867 − 62 sem notificação − 12 sem reação + 60 de outras codificações = 12.853; Golimumabe 4.322 − 35 − 3 = 4.284. As fórmulas internas das medidas do painel não são públicas, e elas não somam exatamente entre si, então a conta acima é uma conferência, não uma reconstrução do painel.
 
 Os números do Rastro também foram recalculados por um script independente, só com o módulo `csv` do Python, direto dos arquivos: o N, as exclusões e o par Morfina × Miose (324 casos, 80 graves, 2 fatais) bateram exatamente.
 
@@ -161,7 +161,7 @@ Os números do Rastro também foram recalculados por um script independente, só
 - O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
 - O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
 - Fora o local de administração, termos MedDRA parecidos continuam separados.
-- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. As 322 notificações ausentes dele usam a lista de reações e a gravidade da própria notificação.
+- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 322 notificações sem termo nessa tabela, 21 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
 
 ## Referências
 

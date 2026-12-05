@@ -2,7 +2,7 @@
 name = "rastro"
 version = "0.1.0"
 description = "Detecção de sinais de segurança de medicamentos nos dados abertos do VigiMed (Anvisa)"
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

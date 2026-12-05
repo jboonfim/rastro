@@ -9,7 +9,7 @@ from datetime import date
 import pandas as pd
 
 from .agrupamento import agrupar, chave, slug, unificar_termos
-from .dados import RAIZ, dicionario_meddra, ler, linhas_fisicas
+from .dados import ARQUIVOS, RAIZ, dicionario_meddra, ler, linhas_fisicas
 from .medidas import criterios, signals
 
 OUT = RAIZ / "site" / "data"
@@ -89,6 +89,7 @@ def reacoes(ids_validos):
     rn["LLT"] = rn.LLT.str.strip()
     rn = rn[rn.LLT.ne("")]
     rn["PT"] = rn.LLT.map(llt2pt).fillna(rn.LLT)
+    fallback = {"sem_termo_na_tabela": len(faltam), "aproveitadas_pela_notificacao": int(rn.IDENTIFICACAO_NOTIFICACAO.nunique())}
     r = pd.concat([rx, rn[["IDENTIFICACAO_NOTIFICACAO", "PT", "grave", "fatal"]]], ignore_index=True)
 
     r["PT_ORIG"] = r.PT
@@ -102,7 +103,7 @@ def reacoes(ids_validos):
     r_orig = r.loc[r.PT.isin(agrupados), ["IDENTIFICACAO_NOTIFICACAO", "PT", "PT_ORIG"]].drop_duplicates()
     r = r.groupby(["IDENTIFICACAO_NOTIFICACAO", "PT"], as_index=False)[["grave", "fatal"]].max()
     notif_grave = pd.concat([notif_grave, r.groupby("IDENTIFICACAO_NOTIFICACAO")[["grave", "fatal"]].max()]).groupby(level=0).max()
-    return r, r_orig, soc_of, len(faltam), notif_grave
+    return r, r_orig, soc_of, fallback, notif_grave
 
 
 def conciliacao(drugs_todos, ids_universo, grupos_ids):
@@ -125,9 +126,26 @@ def conciliacao(drugs_todos, ids_universo, grupos_ids):
             .groupby(drugs_todos.PRINCIPIOS_ATIVOS_WHODRUG.fillna("(sem princípio registrado)")).IDENTIFICACAO_NOTIFICACAO.nunique() \
             .sort_values(ascending=False)
         out[grupo] = {"principio": p0, "n": len(A), "sem_reacao": len(fora), "outro_grupo": len(outro), "somadas": len(somadas),
-                      "outras": [{"nome": k, "n": int(v)} for k, v in outras.head(8).items()]}
+                      "outras": [{"nome": k, "n": int(v)} for k, v in outras.head(8).items()], "n_outras": len(outras)}
         assert len(A) - len(fora) - len(outro) + len(somadas) == len(G), grupo
     return out
+
+
+def validar(pasta):
+    """Confere a saída antes de publicar: arquivos completos, conta do universo fechando e controles positivos 2/3+."""
+    idx = json.loads((pasta / "index.json").read_text(encoding="utf-8"))
+    ex = idx["exclusoes"]
+    erros = []
+    if ex["total_arquivo"] - ex["sem_suspeito"] - ex["suspeito_sem_identificacao"] - ex["sem_reacao"] != idx["N"]:
+        erros.append("exclusões não fecham com N")
+    faltando = [x["slug"] for x in idx["drugs"] if not (pasta / f"{x['slug']}.json").exists()]
+    if faltando:
+        erros.append(f"{len(faltando)} medicamentos sem arquivo")
+    fracos = [f"{v['drug']}–{v['pt']}" for v in idx["validacao"] if v["consenso"] < 2]
+    if fracos:
+        erros.append(f"controles positivos abaixo de 2/3: {fracos}")
+    if erros:
+        raise SystemExit("Dados novos não publicados: " + "; ".join(erros) + f". Eles ficaram em {pasta}.")
 
 
 def main():
@@ -140,9 +158,10 @@ def main():
 
     med = ler("VigiMed_Medicamentos.csv", ["IDENTIFICACAO_NOTIFICACAO", "RELACAO_MEDICAMENTO_EVENTO", "NOME_MEDICAMENTO_WHODRUG",
                                               "PRINCIPIOS_ATIVOS_WHODRUG"])
-    fisicas = linhas_fisicas("VigiMed_Medicamentos.csv")
-    if len(med) != fisicas:
-        raise SystemExit(f"VigiMed_Medicamentos.csv: {len(med)} registros lidos para {fisicas} linhas. Leitura corrompida.")
+    for nome in ARQUIVOS:
+        lidos = len(med) if nome == "VigiMed_Medicamentos.csv" else len(ler(nome, ["IDENTIFICACAO_NOTIFICACAO"]))
+        if lidos != linhas_fisicas(nome):
+            raise SystemExit(f"{nome}: {lidos} registros lidos para {linhas_fisicas(nome)} linhas. Leitura corrompida.")
     sus = med[med.RELACAO_MEDICAMENTO_EVENTO.isin(PAPEIS_SUSPEITOS) & med.IDENTIFICACAO_NOTIFICACAO.isin(ids_n)].copy()
     sus["ORIG"] = sus.NOME_MEDICAMENTO_WHODRUG.str.strip().replace({"None": None, "": None})
     sus["PRINCIPIOS_ATIVOS_WHODRUG"] = sus.PRINCIPIOS_ATIVOS_WHODRUG.str.strip().replace({"None": None, "": None})
@@ -152,11 +171,11 @@ def main():
     drugs["DRUG"], drugs["VIA"] = agrupar(drugs.ORIG, drugs.PRINCIPIOS_ATIVOS_WHODRUG)
     identificados = set(drugs.IDENTIFICACAO_NOTIFICACAO)
 
-    r, r_orig, soc_of, sem_tabela_reacoes, notif_grave = reacoes(identificados)
+    r, r_orig, soc_of, fallback, notif_grave = reacoes(identificados)
     ids = identificados & set(r.IDENTIFICACAO_NOTIFICACAO)  # universo: notificação com medicamento suspeito E reação
     exclusoes = {"total_arquivo": len(ids_n), "sem_suspeito": len(ids_n - com_suspeito),
                  "suspeito_sem_identificacao": len(com_suspeito - identificados), "sem_reacao": len(identificados - ids),
-                 "reacoes_pela_notificacao": sem_tabela_reacoes}
+                 **fallback}
 
     drugs_todos = drugs
     drugs = drugs[drugs.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
@@ -278,11 +297,17 @@ def main():
         "validacao": validacao,
     }
     (tmp / "index.json").write_text(json.dumps({**geral, "drugs": sorted(index, key=lambda x: -x["n"])}, ensure_ascii=False), encoding="utf-8")
+    validar(tmp)
     antigo = OUT.with_name("data.antigo")
     shutil.rmtree(antigo, ignore_errors=True)
     if OUT.exists():
         OUT.rename(antigo)
-    tmp.rename(OUT)
+    try:
+        tmp.rename(OUT)
+    except OSError:
+        if antigo.exists():
+            antigo.rename(OUT)  # devolve os dados anteriores
+        raise
     shutil.rmtree(antigo, ignore_errors=True)
 
     print(f"exclusões: {exclusoes}; pares sem comparação (c=0): {sem_comparacao}; possíveis duplicatas: {geral['duplicatas_possiveis']}")

@@ -140,8 +140,8 @@ function visaoGeral() {
 
   <section>
     <span class="idx">01 / Sinais</span>
-    <h2>Os 10 sinais mais fortes da base.</h2>
-    <p class="mudo">Pares com 10 casos ou mais e com concordância dos três métodos, ordenados pelo limite inferior do IC bayesiano.</p>
+    <h2>Os 10 sinais clínicos mais fortes da base.</h2>
+    <p class="mudo">Pares com 10 casos ou mais e com concordância dos três métodos, ordenados pelo limite inferior do IC bayesiano. Ficam fora as classes de erro de uso, problemas de produto, procedimentos e circunstâncias sociais.</p>
     <div class="painel" style="margin-top:14px">${forest(d.top_sinais.slice(0, 10).map(x => ({ ...x, prr_ic: null, sinal: true, consenso: 3, rotulo: x.drug, sub: x.pt })), { link: true })}</div>
   </section>
 
@@ -150,7 +150,7 @@ function visaoGeral() {
     <h2>Quem notifica, e o quê.</h2>
     <div class="grade">
       <div class="painel largo"><h3>Notificações por ano de entrada no sistema</h3><div class="g"><canvas id="g-anos"></canvas></div></div>
-      <div class="painel"><h3>Classes de órgãos mais afetadas</h3><div class="g"><canvas id="g-soc"></canvas></div></div>
+      <div class="painel"><h3>Classes de órgãos mais notificadas</h3><div class="g"><canvas id="g-soc"></canvas></div></div>
       <div class="painel"><h3>Quem notificou</h3><div class="g"><canvas id="g-notif"></canvas></div></div>
       <div class="painel"><h3>Sexo</h3><div class="g"><canvas id="g-sexo"></canvas></div></div>
       <div class="painel"><h3>Faixa etária</h3><div class="g"><canvas id="g-idade"></canvas></div></div>
@@ -270,12 +270,12 @@ function conciliacao(d) {
     <table class="conciliacao-conta"><tbody>
       ${linha(`Registradas no VigiMed como “${esc(v.principio)}”`, fmt(v.n))}
       ${v.sem_reacao ? linha('Sem reação registrada', menos(v.sem_reacao), 'ajuste') : ''}
-      ${v.outro_grupo ? linha('Nome comercial de outro princípio', menos(v.outro_grupo), 'ajuste') : ''}
-      ${v.somadas ? linha(`Outras codificações do mesmo princípio`, mais(v.somadas), 'ajuste', v.outras.map(x => `${x.nome}: ${fmt(x.n)}`).join('\n')) : ''}
+      ${v.outro_grupo ? linha('Reatribuídas a outro grupo', menos(v.outro_grupo), 'ajuste') : ''}
+      ${v.somadas ? linha(`Outras codificações do mesmo princípio`, mais(v.somadas), 'ajuste', v.outras.map(x => `${x.nome}: ${fmt(x.n)}`).join('\n') + '\nUma notificação com duas codificações aparece nas duas linhas.' + (v.n_outras > v.outras.length ? `\nMostrando ${v.outras.length} de ${v.n_outras} codificações.` : '')) : ''}
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
     <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
-      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O card do painel fica abaixo quando a mesma notificação foi enviada mais de uma vez (o painel junta pelo ID mundial do caso, que o arquivo aberto não traz) e por ser atualizado em outra data.</p>
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O número do painel pode ficar abaixo: em consultas ao painel, vimos casos com mais de uma notificação e o mesmo ID mundial contados uma vez, e esse ID não vem no arquivo aberto. O painel também é atualizado em outra data.</p>
   </section>`;
 }
 
@@ -299,7 +299,7 @@ async function telaMedicamento(slug) {
       </details>` : ''}
       <p class="resumo">${fortes.length
         ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os mais fortes: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
-        : `Em ${fmt(d.n_drug)} notificações, nenhum evento tem concordância dos três métodos.${sinais.length ? ` ${sinais.length} passam só no critério de Evans.` : ''}`}</p>
+        : `Em ${fmt(d.n_drug)} notificações, nenhum evento clínico tem concordância dos três métodos (fora erros de uso e de produto).${sinais.length ? ` ${sinais.length} passam no critério de Evans.` : ''}`}</p>
       ${d.vigimed ? conciliacao(d) : ''}
     </div>
   </div>
@@ -334,7 +334,7 @@ function pintarAba() {
   alvo.innerHTML = `
     <div class="filtros">
       <button class="chip ${estado.filtro === 'fortes' ? 'on' : ''}" data-f="fortes">Concordância 3/3</button>
-      <button class="chip ${estado.filtro === 'sinais' ? 'on' : ''}" data-f="sinais">Incluir sinais fracos</button>
+      <button class="chip ${estado.filtro === 'sinais' ? 'on' : ''}" data-f="sinais">Pelo menos 1 método</button>
       <button class="chip ${estado.filtro === 'todos' ? 'on' : ''}" data-f="todos">Todos os pares analisados</button>
       <label class="mudo" style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" id="f-ruido" ${estado.ruido ? 'checked' : ''}> Esconder erros de uso e de produto</label>
       <select id="f-soc" aria-label="Filtrar por classe de órgão"><option value="">Todas as classes de órgãos</option>${socs.map(s => `<option ${s === estado.soc ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
@@ -361,7 +361,7 @@ function pintarAba() {
 function filtrados() {
   const q = estado.q.trim().toLowerCase();
   let ev = estado.d.eventos.filter(e =>
-    (estado.filtro === 'todos' || (estado.filtro === 'sinais' ? e.sinal : e.consenso === 3)) &&
+    (estado.filtro === 'todos' || (estado.filtro === 'sinais' ? e.consenso >= 1 : e.consenso === 3)) &&
     (!estado.ruido || !RUIDO.test(e.soc)) &&
     (!estado.soc || e.soc === estado.soc) && (!q || e.pt.toLowerCase().includes(q)));
   const NOTA_ORDEM = { graves: 'casos graves', forca: 'força do sinal (IC025)', prr: 'PRR', casos: 'número de casos', nome: 'nome do evento' };
@@ -417,6 +417,7 @@ function graficosPerfil() {
 }
 
 // ---------- cálculo passo a passo ----------
+const icTxt = e => e.bcpnn && e.ic025 < 0.005 ? 'positivo, abaixo de 0,005' : !e.bcpnn && e.ic025 > -0.005 ? 'zero ou negativo, acima de −0,005' : n2(e.ic025);
 const n2 = (v, k = 2) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: k });
 function calculos(a, b, c, d, e, N) {
   const ok = v => v ? '<span class="ok">atende</span>' : '<span class="nao">não atende</span>';
@@ -441,11 +442,11 @@ function calculos(a, b, c, d, e, N) {
     ${linha('IC 95%', `exp(ln ${n2(ror)} ± 1,96 × ${n2(se, 4)})`, `${n2(lo)} a ${n2(hi)}`)}
     <p class="veredito">Limite inferior ${n2(lo)} &gt; 1 ${sim(lo > 1)}</p>
   </details>
-  <details class="calc"><summary><span>BCPNN (OMS/UMC): IC025 acima de 0${cit(4, 5)}</span>${ok(e.bcpnn)}</summary>
+  <details class="calc"><summary><span>IC (OMS/UMC): IC025 acima de 0${cit(4, 5)}</span>${ok(e.bcpnn)}</summary>
     ${linha('Casos esperados', `E = (a + b)(a + c) ÷ N = ${fmt(a + b)} × ${fmt(a + c)} ÷ ${fmt(N)}`, n2(E))}
     ${linha('IC', `log₂ [(a + 0,5) ÷ (E + 0,5)] = log₂ (${n2(a + .5, 1)} ÷ ${n2(E + .5)})`, n2(ic))}
-    ${linha('IC025', 'limite inferior pela aproximação analítica de Norén', n2(e.ic025))}
-    <p class="veredito">IC025 ${n2(e.ic025)} &gt; 0 ${sim(e.ic025 > 0)}</p>
+    ${linha('IC025', 'limite inferior pela aproximação analítica de Norén', icTxt(e))}
+    <p class="veredito">IC025 ${icTxt(e)} &gt; 0 ${sim(e.bcpnn)}</p>
   </details>`;
 }
 
@@ -456,7 +457,7 @@ function abrirRelatorio(pt) {
   const d = estado.d, e = d.eventos.find(x => x.pt === pt);
   if (!e) return;
   const a = e.n, b = d.n_drug - a, c = e.n_evento - a, dd = d.N - a - b - c;
-  const classe = e.consenso === 3 ? ['forte', 'Concordância dos 3 métodos (3/3)'] : e.sinal ? ['forte', `Sinal em ${e.consenso} de 3 métodos`] : ['fraco', `Sem sinal consistente (${e.consenso} de 3)`];
+  const classe = e.consenso === 3 ? ['forte', 'Concordância dos 3 métodos (3/3)'] : e.consenso ? ['forte', `Desproporção em ${e.consenso} de 3 métodos`] : ['fraco', 'Nenhum dos 3 métodos indica desproporção'];
   const ok = v => v ? '<span class="ok">atende</span>' : '<span class="nao">não atende</span>';
   const anoFim = +IDX.gerado.slice(0, 4), anoIni = Math.min(...Object.keys(d.perfil.anos).map(Number));
   const anos = Array.from({ length: anoFim - anoIni + 1 }, (_, i) => String(anoIni + i)).map(y => [y, e.anos[y] || 0]);
@@ -464,7 +465,7 @@ function abrirRelatorio(pt) {
     ? `O evento <b>${esc(e.pt.toLowerCase())}</b> foi notificado ${fmt(a)} vezes com ${esc(d.drug)}, contra ${e.esperado.toLocaleString('pt-BR')} esperadas se não houvesse associação. A desproporção é consistente entre PRR, ROR e IC bayesiano${e.n < 5 ? ', mas o número de casos é pequeno e o intervalo de confiança é largo' : ''}.`
     : e.sinal ? `Há desproporção pelo critério de Evans, mas ela não se confirma em todos os métodos. Tratar como sinal fraco.`
     : e.consenso ? `Não passa no critério de Evans, mas ${e.consenso === 1 ? 'um método' : `${e.consenso} métodos`} (${[e.ror_s && 'ROR', e.bcpnn && 'IC bayesiano'].filter(Boolean).join(' e ')}) ${e.consenso === 1 ? 'indica' : 'indicam'} desproporção. Tratar como sinal fraco.`
-    : `O evento ocorre com ${esc(d.drug)} em frequência próxima à esperada. Nenhum dos três métodos indica desproporção nesta base.`;
+    : `Nenhum dos três métodos indica que o evento aparece com ${esc(d.drug)} mais do que o esperado nesta base${e.prr < 1 ? '. Ele aparece até menos do que o esperado (PRR abaixo de 1), o que também não prova proteção' : ''}.`;
   gaveta.innerHTML = `
     <button class="fechar" aria-label="Fechar relatório">×</button>
     <p class="mudo">Relatório de sinal · notificações até ${dataBR(IDX.cobertura.inclusao_ate)}</p>
@@ -496,7 +497,7 @@ function abrirRelatorio(pt) {
       <p>${fmt(e.grave)} dos ${fmt(a)} casos (${pct(e.grave, a)}) foram classificados como graves${e.fatal ? ` e <b>${fmt(e.fatal)}</b> tiveram desfecho fatal` : ''}.</p></div>
 
     ${anos.length > 1 ? `<div class="rel-sec"><h3>Casos por ano</h3><div style="height:200px"><canvas id="r-anos"></canvas></div>
-      <p class="mudo">Barras: casos deste evento. Linha: todas as notificações de ${esc(d.drug)}. Se a linha cai, o evento tende a cair junto, porque o medicamento passou a ser menos usado ou notificado.</p></div>` : ''}
+      <p class="mudo">Barras: casos deste evento. Linha: todas as notificações de ${esc(d.drug)}. As duas linhas contam notificações, não uso: sem dados de consumo, não dá para saber se uma queda vem de menos uso ou de menos notificação.</p></div>` : ''}
 
     <div class="rel-sec"><h3>Avaliação</h3><p>${avaliacao}</p></div>
 
@@ -546,7 +547,7 @@ function telaValidacao() {
     </section>
     <section class="metodo">
       <h2>Conferido todo mês</h2>
-      <p>Esta tabela é recalculada a cada atualização mensal dos dados. Se algum destes sinais cair abaixo de 2 dos 3 métodos, a atualização é barrada e o site continua com os dados do mês anterior.</p>
+      <p>Esta tabela é recalculada sempre que os dados são gerados de novo. Um teste automatizado do projeto confere que estes sinais continuam aparecendo, mas ele é executado à mão, não a cada publicação.</p>
     </section>`;
 }
 
@@ -592,7 +593,7 @@ function telaMetodo() {
     <nav class="met-indice" aria-label="Passos do método">${passos.map(([id, t]) => `<a href="#/metodo" data-ir="${id}">${t}</a>`).join('')}</nav>
     <div class="metodo">
       <section id="dados"><span class="idx">01 / Dados</span><h2>Os dados</h2>
-        <p>Usamos as ${fmt(IDX.N)} notificações do VigiMed, o sistema de notificação de eventos adversos da Anvisa, publicadas no Portal Brasileiro de Dados Abertos. Entram as notificações que têm ao menos um medicamento suspeito e uma reação.${cit(6)} Medicamentos concomitantes e não administrados não entram. Das ${fmt(IDX.exclusoes.total_arquivo)} notificações do arquivo, ficam de fora ${fmt(IDX.exclusoes.sem_suspeito)} sem medicamento suspeito, ${fmt(IDX.exclusoes.suspeito_sem_identificacao)} com suspeito sem nome nem princípio ativo e ${fmt(IDX.exclusoes.sem_reacao)} sem reação registrada. Cada reação é um termo preferido do MedDRA, o dicionário médico padrão da área.</p>
+        <p>Usamos as ${fmt(IDX.N)} notificações do VigiMed, o sistema de notificação de eventos adversos da Anvisa, publicadas no Portal Brasileiro de Dados Abertos. Entram as notificações que têm ao menos um medicamento suspeito e uma reação.${cit(6)} Medicamentos concomitantes e não administrados não entram. Das ${fmt(IDX.exclusoes.total_arquivo)} notificações do arquivo, ficam de fora ${fmt(IDX.exclusoes.sem_suspeito)} sem medicamento suspeito, ${fmt(IDX.exclusoes.suspeito_sem_identificacao)} com suspeito sem nome nem princípio ativo e ${fmt(IDX.exclusoes.sem_reacao)} sem reação registrada. Cada reação é um termo preferido (PT) do MedDRA, o dicionário médico padrão da área. Os termos de local de aplicação, injeção e vacinação são somados num grupo analítico, e três termos sem correspondência no dicionário entram como vieram.</p>
         <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Vancomycin e vancomicina). Cada linha de medicamento entra no grupo por uma destas regras, mostradas na página de cada medicamento:</p>
         <ul class="lista">
           <li><b>Princípio ativo registrado:</b> o princípio que o próprio VigiMed codificou naquela linha (WHODrug), presente em 99,5% das linhas de medicamento suspeito. Ignoramos maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e a língua (vancomycin = vancomicina). Ésteres ficam separados, porque mudam a formulação. Um nome comercial usado para dois fármacos vai para cada um conforme a linha.</li>
@@ -618,9 +619,9 @@ function telaMetodo() {
             <div class="formula">ROR = (a × d) ÷ (b × c)<br>IC 95% = exp(ln ROR ± 1,96 × √(1/a + 1/b + 1/c + 1/d))</div>
             <p>A mesma pergunta em forma de razão de chances, com intervalo de confiança.</p>
             <p class="crit"><b>Sinal:</b> limite inferior do IC 95% acima de 1.${cit(2, 3)}</p></article>
-          <article><h3>IC</h3><p class="nome">Componente de informação bayesiano (BCPNN)</p>
+          <article><h3>IC</h3><p class="nome">Componente de informação (IC), do método BCPNN</p>
             <div class="formula">IC = log₂ [(a + 0,5) ÷ (E + 0,5)]<br>E = (a + b)(a + c) ÷ N</div>
-            <p>Método do Uppsala Monitoring Centre (OMS) no VigiBase. O +0,5 puxa para perto de zero os resultados com poucos casos.</p>
+            <p>Medida usada pelo Uppsala Monitoring Centre (OMS) no VigiBase. Calculamos o IC com a correção +0,5 e o intervalo pela aproximação analítica de Norén, não a versão bayesiana completa do BCPNN. O +0,5 puxa para perto de zero os resultados com poucos casos.</p>
             <p class="crit"><b>Sinal:</b> limite inferior IC025 acima de 0, pela aproximação analítica de Norén.${cit(4, 5)}</p></article>
         </div></section>
 
@@ -628,8 +629,8 @@ function telaMetodo() {
         <p>Cada par recebe de 0 a 3 pontos, um por método que aponta sinal. No site isso aparece como três bolinhas.</p>
         <ul class="niveis">
           <li><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><div><b>Concordância 3/3</b><br>Os três métodos concordam. Ainda é hipótese, não confirmação clínica. É o que mostramos por padrão.</div></li>
-          <li><span class="consenso"><i class="s"></i><i></i><i></i></span><div><b>Sinal fraco</b><br>Passa no critério de Evans, mas não em todos os métodos.</div></li>
-          <li><span class="consenso"><i></i><i></i><i></i></span><div><b>Sem sinal</b><br>O evento aparece numa frequência próxima da esperada.</div></li>
+          <li><span class="consenso"><i class="s"></i><i></i><i></i></span><div><b>Sinal fraco</b><br>Um ou dois dos três métodos indicam desproporção.</div></li>
+          <li><span class="consenso"><i></i><i></i><i></i></span><div><b>Sem sinal</b><br>Nenhum dos três métodos indica que o evento aparece mais do que o esperado.</div></li>
         </ul>
         <p>Comparar os métodos lado a lado mostra que eles concordam na maior parte dos sinais e divergem justamente quando há poucos casos.${cit(3)}</p></section>
 
@@ -640,7 +641,7 @@ function telaMetodo() {
           <li>Só entram medicamentos marcados como suspeitos por quem notificou. Essa marcação é uma avaliação do notificador, não uma confirmação de causalidade.</li>
           <li>Fora o local de administração, termos parecidos do MedDRA continuam separados. Por exemplo, neutropenia e agranulocitose.</li>
           <li>O agrupamento confia na codificação do VigiMed. Erros de codificação que não conhecemos continuam nos dados.</li>
-          <li>O painel da Anvisa junta envios repetidos do mesmo caso pelo ID mundial, campo que não vem no arquivo aberto. Por isso o Rastro conta notificações, e fica acima do painel em medicamentos com muitos reenvios de empresas. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
+          <li>Em consultas ao painel da Anvisa, encontramos casos com mais de uma notificação e o mesmo ID mundial contados uma vez. Esse ID não vem no arquivo aberto, então o Rastro conta notificações e pode ficar acima do painel, como no Infliximabe. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
           <li>Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>
         </ul></section>

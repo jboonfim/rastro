@@ -98,3 +98,13 @@ def test_sais_hidratos_e_grafias():
     assert principio("Metamizol de magnésio") == "Dipirona"
     assert principio("Lithium carbonate") == "Lithium carbonate"
     assert principio("Docetaxol") == principio("Docetaxel tri-hidratado")
+
+
+def test_aliases_da_reauditoria():
+    assert principio("Ketoprofen") == principio("Cetoprofeno")
+    assert principio("Metotrexato de sódio") == principio("Metotrexato")
+    assert principio("Ácido gadotérico") == "Gadoterato de meglumina"
+    # sal que é o próprio fármaco fica; "alfa"/"beta" fazem parte da denominação
+    assert principio("Benzoato de sódio") == "Benzoato de sódio"
+    assert principio("Aflibercept beta") == "Aflibercept beta"
+    assert "alfa" in principio("Daratumumab|Vorhyaluronidase alfa")

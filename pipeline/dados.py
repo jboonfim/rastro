@@ -1,5 +1,6 @@
 """Leitura dos CSVs de dados abertos do VigiMed (Anvisa)."""
 import csv
+import io
 from pathlib import Path
 
 import pandas as pd
@@ -15,10 +16,10 @@ def ler(nome, colunas):
         raise SystemExit(f"Arquivo não encontrado: {caminho}\nBaixe os CSVs do VigiMed e coloque em documentos/ (veja o README).")
     # \r dentro do campo NOTIFICADOR quebraria a linha; aspas não delimitam campo nesta exportação
     # (tratadas como delimitador, fundem até 594 linhas de Medicamentos num registro só)
-    df = pd.read_csv(caminho, sep=";", encoding="latin-1", dtype=str, usecols=colunas, lineterminator="\n",
-                     quoting=csv.QUOTE_NONE)
-    return df.apply(lambda s: s.str.replace("\x00", "", regex=False).str.replace("\r", "|", regex=False).str.rstrip("|")
-                    if s.dtype == object else s)
+    # NUL sai antes do parser: o parser C corta o campo no primeiro NUL
+    texto = caminho.read_bytes().replace(b"\x00", b"").decode("latin-1")
+    df = pd.read_csv(io.StringIO(texto), sep=";", dtype=str, usecols=colunas, lineterminator="\n", quoting=csv.QUOTE_NONE)
+    return df.apply(lambda s: s.str.replace("\r", "|", regex=False).str.rstrip("|") if s.dtype == object else s)
 
 
 def linhas_fisicas(nome):

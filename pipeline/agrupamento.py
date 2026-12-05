@@ -41,12 +41,17 @@ ROTULOS = {
 # grafia do dicionário ("Docetaxol") voltam ao princípio ativo.
 BIOSSIMILAR = re.compile(r"\s+(biosimilar\s*\d*)$")
 # sufixo de 4 letras do FDA só existe em biológico ("Adalimumab adaz", "Trastuzumab deruxtecan nxki")
-SUFIXO_FDA = re.compile(r"(?<=\S)\s+[a-z]{4}$")
+SUFIXO_FDA = re.compile(r"(?<=\S)\s+(?!alfa|beta|gama|zeta)[a-z]{4}$")
 BIOLOGICO = re.compile(r"ma[bv]e?\b|cept\b|ase\b|ase\s")
 GRAFIAS = {"docetaxol": "docetaxel", "propomol": "propofol", "metamizol": "dipirona", "metamizole": "dipirona",
            "metamizol de magnésio": "dipirona", "metamizol de magnesio": "dipirona", "dextrosa": "glicose", "dextrose": "glicose",
            # carbonato de sódio é o tampão do pó para injeção, não um segundo princípio
-           "meropenem carbonate": "meropenem"}
+           "meropenem carbonate": "meropenem",
+           "ketoprofen": "cetoprofeno", "metotrexato de sódio": "metotrexato", "metotrexato de sodio": "metotrexato",
+           "diclofenaco de sódio": "diclofenaco", "diclofenaco de sodio": "diclofenaco",
+           # ácido gadotérico e gadoterato de meglumina são o mesmo contraste (rotulagem Anvisa do Clariscan)
+           "ácido gadotérico": "gadoterato de meglumina", "acido gadoterico": "gadoterato de meglumina",
+           "gadoteric acid": "gadoterato de meglumina"}
 # PTs do MedDRA que só diferem no nome do local de administração (mesmo HLGT "Reações no local de administração").
 # Infusão, punção, incisão etc. ficam separados: são situações clínicas diferentes.
 LOCAL_ADM = re.compile(r"\bno local d[ae] (aplicação|applicação|injeção|vacinação|administração)\b")
