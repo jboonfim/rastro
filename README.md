@@ -10,12 +10,12 @@ Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobr
 
 | | |
 |---|---|
-| Notificações analisadas | 349.774 |
-| Medicamentos (agrupados por princípio ativo) | 1.047 |
-| Pares com sinal pelo critério de Evans | 33.833 |
-| Pares com concordância dos três métodos (3/3) | 28.734 |
+| Notificações analisadas | 363.820 |
+| Medicamentos (agrupados por princípio ativo) | 1.073 |
+| Pares com sinal pelo critério de Evans | 35.008 |
+| Pares com concordância dos três métodos (3/3) | 29.754 |
 
-Base: arquivos abertos do VigiMed com notificações incluídas até 13/09/2026. Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). O pipeline para sem tocar nos dados publicados se a leitura de algum dos três arquivos não bater com o número de linhas, se as exclusões não fecharem com o N ou se um controle positivo cair abaixo de 2/3. Os testes (`pytest`) são separados e devem ser rodados depois de gerar, porque conferem os JSON gerados.
+Base: arquivos abertos do VigiMed com notificações incluídas até 06/12/2026 (arquivos publicados pela Anvisa em 16/12/2026). Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). O pipeline para sem tocar nos dados publicados se a leitura de algum dos três arquivos não bater com o número de linhas, se as exclusões não fecharem com o N ou se um controle positivo cair abaixo de 2/3. Os testes (`pytest`) são separados e devem ser rodados depois de gerar, porque conferem os JSON gerados.
 
 ## Como rodar
 
@@ -32,6 +32,8 @@ documentos/VigiMed_Notificacoes.csv
 documentos/VigiMed_Reacoes.csv
 documentos/VigiMed_Medicamentos.csv
 ```
+
+Para ler de outra pasta, use `VIGIMED_DIR`, por exemplo `VIGIMED_DIR=documentos/atualizado python -m pipeline.gerar`.
 
 Os CSVs não estão no repositório: o de notificações passa de 100 MB, o limite do GitHub.
 
@@ -75,7 +77,7 @@ logo/              marca em SVG, PNG, PDF e ícones
 
 ### Universo
 
-Notificações únicas que têm ao menos um medicamento **suspeito** e uma reação. O papel de cada medicamento vem do `VigiMed_Medicamentos.csv`, uma linha por medicamento. Entra só o papel "Suspeito", o mesmo critério do painel de Farmacovigilância da Anvisa. Interação, concomitantes e medicamentos não administrados ficam de fora. Das 363.249 notificações do arquivo, ficam de fora 12.359 sem medicamento suspeito, 815 com suspeito sem nome nem princípio ativo e 301 sem reação registrada [6].
+Notificações únicas que têm ao menos um medicamento **suspeito** e uma reação. O papel de cada medicamento vem do `VigiMed_Medicamentos.csv`, uma linha por medicamento. Entra só o papel "Suspeito", o mesmo critério do painel de Farmacovigilância da Anvisa. Interação, concomitantes e medicamentos não administrados ficam de fora. Das 378.201 notificações do arquivo, ficam de fora 13.225 sem medicamento suspeito, 840 com suspeito sem nome nem princípio ativo e 316 sem reação registrada [6].
 
 Os CSVs são lidos sem tratar aspas como delimitador (`csv.QUOTE_NONE`): nesta exportação as aspas fazem parte do texto, e lê-las como delimitador funde centenas de linhas de Medicamentos num registro só. Um teste confere que cada arquivo dá um registro por linha física.
 
@@ -116,16 +118,18 @@ Antes de confiar no método, testamos sinais já conhecidos na literatura e em b
 | Semaglutida | Pancreatite | 72 | 3/3 |
 | Liraglutida | Pancreatite | 33 | 3/3 |
 | Liraglutida | Colelitíase | 21 | 3/3 |
-| Semaglutida | Náusea | 419 | 3/3 |
+| Semaglutida | Náusea | 579 | 3/3 |
 | Isotretinoína | Olho seco | 9 | 3/3 |
 | Clozapina | Neutropenia | 8 | 3/3 |
 | Varfarina | Hemorragia | 156 | 3/3 |
-| Metformina | Diarreia | 121 | 3/3 |
-| Dipirona | Agranulocitose | 13 | 3/3 |
+| Metformina | Diarreia | 124 | 3/3 |
+| Dipirona | Agranulocitose | 14 | 3/3 |
 
 Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a cada geração.
 
 ### Conferência com o painel da Anvisa
+
+> Esta conferência foi feita com os arquivos publicados até 13/09/2026 (N = 349.774 na época) e ainda não foi refeita com os arquivos de 16/12/2026.
 
 O [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia) (Power BI) foi conferido pela API pública de leitura do Power BI em 05/12/2026. A estrutura do relatório tem três filtros fixos: medicamento com papel "Suspeito", notificação enviada ao VigiLyze e exclusão de ensaios clínicos (COPEC). O Rastro aplica o primeiro. Os arquivos abertos não trazem os campos dos outros dois, então não dá para conferir só por eles se esses filtros já vêm aplicados.
 
@@ -156,12 +160,12 @@ Os números do Rastro também foram recalculados por um script independente, só
 ## Limitações
 
 - Notificação espontânea tem subnotificação e viés: medicamentos novos ou em evidência na mídia são mais notificados.
-- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (Infliximabe: 12.853 no Rastro contra 11.878 casos no painel). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.002 (0,3%).
+- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (Infliximabe: 12.853 no Rastro contra 11.878 casos no painel). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%).
 - Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um [6].
 - O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
 - O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
 - Fora o local de administração, termos MedDRA parecidos continuam separados.
-- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 322 notificações sem termo nessa tabela, 21 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
+- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 338 notificações sem termo nessa tabela, 22 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
 
 ## Referências
 

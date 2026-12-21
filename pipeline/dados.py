@@ -1,12 +1,14 @@
 """Leitura dos CSVs de dados abertos do VigiMed (Anvisa)."""
 import csv
+import os
 import io
 from pathlib import Path
 
 import pandas as pd
 
 RAIZ = Path(__file__).resolve().parents[1]
-DOCS = RAIZ / "documentos"
+# pasta dos CSVs: documentos/ ou outra via VIGIMED_DIR (ex.: documentos/atualizado)
+DOCS = Path(os.environ.get("VIGIMED_DIR") or RAIZ / "documentos").resolve()
 ARQUIVOS = ("VigiMed_Notificacoes.csv", "VigiMed_Reacoes.csv", "VigiMed_Medicamentos.csv")
 
 
