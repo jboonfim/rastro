@@ -597,9 +597,12 @@ function telaMetodo() {
         <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Vancomycin e vancomicina). Cada linha de medicamento entra no grupo por uma destas regras, mostradas na página de cada fármaco:</p>
         <ul class="lista">
           <li><b>Princípio ativo registrado:</b> o princípio que o próprio VigiMed codificou naquela linha (WHODrug), presente em 99,5% das linhas de medicamento suspeito. Ignoramos maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e a língua (vancomycin = vancomicina). Ésteres e formulações de depósito ficam separados, porque mudam o comportamento do fármaco. A exceção são poucos pró-fármacos de mesmo efeito, numa lista revisada (fosfato de clindamicina = clindamicina). Formulações lipossomais ficam em grupo próprio. Um nome comercial usado para dois fármacos vai para cada um conforme a linha.</li>
-          <li><b>Correção pela bula:</b> poucos produtos com codificação comprovadamente errada no VigiMed, como Dotarem e Clariscan (ácido gadotérico, registrados como gadobenato) e Noripurum EV (sacarato férrico, registrado como polimaltose).</li>
+          <li><b>Correção pela bula:</b> marcas que o VigiMed codificou com outro fármaco, conferidas em bula ou pelo fabricante, via e indicação das próprias notificações. São ${fmt(IDX.n_corrigidas)} notificações, todas listadas abaixo.</li>
           <li><b>Sem princípio registrado:</b> o nome entra num grupo só se for inequívoco (lista revisada, como Wegovy → semaglutida); senão fica como veio.</li>
         </ul>
+        <details class="agrupados"><summary>Ver as ${IDX.correcoes.length} correções de codificação</summary>
+          <table class="val"><thead><tr><th>Nome na notificação</th><th>Registrado no VigiMed</th><th>Usado no Rastro</th><th class="n">Notificações</th></tr></thead>
+          <tbody>${IDX.correcoes.map(x => `<tr><td>${esc(x.nome)}</td><td class="mudo">${esc(x.registrado.replaceAll('|', ' + '))}</td><td>${esc(x.corrigido)}</td><td class="n">${fmt(x.n)}</td></tr>`).join('')}</tbody></table></details>
         <p><b>Local de administração (agrupamento analítico).</b> Termos que só mudam o nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo grupo do MedDRA e foram somados como "no local de administração", para triagem de reações locais. Os termos originais continuam visíveis em cada relatório. Infusão, punção e incisão ficam separados.</p></section>
 
       <section id="tabela"><span class="idx">02 / Tabela 2×2</span><h2>A tabela 2×2</h2>

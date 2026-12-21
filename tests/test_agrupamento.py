@@ -47,15 +47,15 @@ def test_auditoria_cega():
     # dissódico é sal; éster depois do fármaco vira a forma usual
     assert principio("Fosfato Dissodico de Betametasona") == "Fosfato de betametasona"
     assert principio("Betametasona dipropionato") == "Dipropionato de betametasona"
-    # Clopin (clopidogrel), Clopine (clozapina), Clopina (incerta): sem princípio registrado, nenhum se funde
+    # Clopin é clopidogrel pela bula; Clopine (clozapina) e Clopina (incerta) não vão junto
     u, _ = agrupar(pd.Series(["Clopin", "Clopina", "Clopine"]), pd.Series([None] * 3))
-    assert list(u) == ["Clopin", "Clopina", "Clopine"]
+    assert list(u) == ["Clopidogrel", "Clopina", "Clopine"]
 
 
 def test_sem_certeza_nao_funde():
     # marcas parecidas fora do dicionário não se fundem pelo radical
     u, _ = agrupar(pd.Series(["Doren", "Dorene", "Levozin", "Levozine"]), pd.Series([None] * 4))
-    assert list(u) == ["Doren", "Dorene", "Levozin", "Levozine"]
+    assert list(u) == ["Doren", "Dorene", "Levozin", "Levomepromazina"]
     # trihidrato é hidrato; combinação com "+" é normalizada por componente
     assert principio("Amoxicilina trihidrato|Clavulanato de potássio") == principio("Amoxicilina tri-hidratada|Clavulanato de potássio")
     assert principio("Betametasona dipropionato + betametasona fosfato disodico") ==         principio("Fosfato dissodico de betametasona + dipropionato de betametasona")
@@ -69,8 +69,8 @@ def test_sal_de_mineral_nao_e_removido():
 
 
 def test_grupo_vem_do_principio_registrado_na_linha():
-    nomes = pd.Series(["Taxilan", "Taxilan", "Remicade", "Vancomicina", "Vancomycin", "Meropenem", "Meronem", "Humira"])
-    princ = pd.Series(["Paclitaxel", "Perazine dimalonate", "Infliximabe", "Cloridrato de vancomicina", "Vancomycin",
+    nomes = pd.Series(["Dulcolax", "Dulcolax", "Remicade", "Vancomicina", "Vancomycin", "Meropenem", "Meronem", "Humira"])
+    princ = pd.Series(["Bisacodil", "Picossulfato de sódio", "Infliximabe", "Cloridrato de vancomicina", "Vancomycin",
                        "Meropenem sodium carbonate", "Meropeném tri-hidratado", "Adalimumab adaz"])
     u, via = agrupar(nomes, princ)
     assert u[0] != u[1]  # mesmo nome, fármacos diferentes
@@ -131,3 +131,23 @@ def test_marca_com_principio_errado():
     u, _ = agrupar(nomes, princ)
     assert list(u) == ["Sacarato de óxido férrico", "Hidróxido férrico polimaltose", "Bevacizumabe", "Bevacizumabe",
                        "Piperacilina + tazobactam", "Escopolamina", "Doxorrubicina lipossomal", "Anfotericina B complexo lipídico"]
+
+
+def test_marcas_brasileiras_codificadas_com_outro_farmaco():
+    casos = [("Tridil", "Dicloridrato de trifluoperazina", "Nitroglicerina"), ("Exodus", "Nicotina", "Escitalopram"),
+             ("Clenil", "Nitroprusseto de sódio", "Dipropionato de beclometasona"), ("Unasyn", "Sultamicilina", "Ampicilina + sulbactam"),
+             ("Clopin", "Clozapina", "Clopidogrel"), ("Revange", "Mononitrato de isossorbida", "Paracetamol + tramadol"),
+             ("Flagyl", "Metronidazol|Nistatina", "Metronidazol"), ("Vancomin", "Mecobalamina", "Vancomicina")]
+    u, via = agrupar(pd.Series([c[0] for c in casos]), pd.Series([c[1] for c in casos]))
+    assert list(u) == [c[2] for c in casos]
+    assert set(via) == {"correção pela bula"}
+
+
+def test_registro_certo_nao_conta_como_correcao():
+    _, via = agrupar(pd.Series(["Tridil", "Exodus"]), pd.Series(["Nitroglicerina", "Oxalato de escitalopram"]))
+    assert set(via) == {"princípio ativo registrado"}
+
+
+def test_fumarato_ferroso_nao_e_sulfato_ferroso():
+    assert principio("Fumarato ferroso") != principio("Sulfato ferroso")
+    assert principio("Amoxicilina|Ácido clavulânico") == principio("Amoxicilina trihidrato|Clavulanato de potássio")

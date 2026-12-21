@@ -181,6 +181,10 @@ def main():
     drugs = drugs[drugs.IDENTIFICACAO_NOTIFICACAO.isin(ids)]
     # quais nomes originais formam cada grupo, com quantas notificações cada um
     por_nome = drugs.groupby(["DRUG", "ORIG"]).agg(n=("IDENTIFICACAO_NOTIFICACAO", "nunique"), via=("VIA", lambda v: v.mode().iloc[0]))
+    corrigidas = drugs[drugs.VIA == "correção pela bula"].fillna({"PRINCIPIOS_ATIVOS_WHODRUG": "(vazio)"})
+    correcoes = [{"nome": o, "registrado": p, "corrigido": g, "n": int(n)} for (o, p, g), n in
+                 corrigidas.groupby(["ORIG", "PRINCIPIOS_ATIVOS_WHODRUG", "DRUG"]).IDENTIFICACAO_NOTIFICACAO.nunique().sort_values(ascending=False).items()]
+    n_corrigidas = int(corrigidas.IDENTIFICACAO_NOTIFICACAO.nunique())
     nomes_unidos = {}
     for (grupo, orig), row in por_nome.iterrows():
         nomes_unidos.setdefault(grupo, []).append({"nome": orig, "n": int(row.n), "via": row.via})
@@ -286,7 +290,7 @@ def main():
         "N": N, "gerado": date.today().isoformat(),
         "cobertura": {"inclusao_ate": inclusao.max().date().isoformat(), "atualizacao_ate": atualizacao.max().date().isoformat()},
         "n_pares": int(len(pairs)), "n_sinais": int(pairs.sinal.sum()), "n_fortes": int((pairs.consenso == 3).sum()),
-        "pares_sem_comparacao": sem_comparacao, "exclusoes": exclusoes, "sem_suspeito": exclusoes["sem_suspeito"],
+        "pares_sem_comparacao": sem_comparacao, "exclusoes": exclusoes, "correcoes": correcoes, "n_corrigidas": n_corrigidas, "sem_suspeito": exclusoes["sem_suspeito"],
         "duplicatas_possiveis": duplicatas_possiveis(ids),
         "anos": dict(sorted(counts(n.ANO).items())), "sexo": counts(n.SEXO), "idade": faixas(n.FAIXA),
         "notificador": counts(n.NOTIFICADOR, 6), "uf": counts(n.UF), "entrada": counts(n.TIPO_ENTRADA_VIGIMED),

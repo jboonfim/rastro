@@ -42,6 +42,36 @@ _DOXO_LIPO, _ANFO_CL = "Doxorrubicina lipossomal", "Anfotericina B complexo lip�
 CORRECOES.update({n: _DOXO_LIPO for n in ("Doxopeg", "Clorhidrato de doxorrubicina liposomal")})
 CORRECOES.update({n: _ANFO_CL for n in ("Abelcet", "Ampholip", "Anfotericina b complejo lipidico", "Anfotericina b complejo lipidico imedic")})
 
+# Marcas brasileiras com parte das linhas (ou todas) codificadas com outro fármaco no VigiMed. Conferidas em bula ou pelo
+# fabricante, via e indicação das próprias notificações. Vale para a marca inteira.
+CORRECOES.update({
+    "Tridil": "Nitroglicerina", "Aramin": "Metaraminol", "Neozine": "Levomepromazina", "Levozine": "Levomepromazina",
+    "Allegra": "Fexofenadina", "Tapazol": "Metimazol", "Rubidox": "Doxorrubicina", "Taxilan": "Paclitaxel",
+    "Flusan": "Fluoruracila", "Evolox": "Ifosfamida", "Oxa": "Oxaliplatina", "Exodus": "Escitalopram", "Deller": "Desvenlafaxina",
+    "Dual": "Duloxetina", "Revoc": "Fluvoxamina", "Luvox": "Fluvoxamina", "Paxil": "Paroxetina", "Zetron": "Bupropiona",
+    "Lorax": "Lorazepam", "Antara": "Levetiracetam", "Neural": "Lamotrigina", "Neurontin": "Gabapentina", "Riss": "Risperidona",
+    "Cinetol": "Biperideno", "Stalevo": "Carbidopa|Entacapona|Levodopa", "Clenil": "Dipropionato de beclometasona",
+    "Corus": "Losartana", "Clopin": "Clopidogrel", "Trezor": "Rosuvastatina", "Diamicron": "Gliclazida", "Rapilin": "Insulina asparte",
+    "Zavesca": "Miglustate", "Sumax": "Sumatriptana", "Fastfen": "Sufentanila", "Morfin": "Morfina", "Ketamin": "Escetamina",
+    "Bextra": "Parecoxibe", "Revange": "Paracetamol|Tramadol", "Foxis": "Celecoxibe", "Alivium": "Ibuprofeno", "Advil": "Ibuprofeno",
+    "Flanax": "Naproxeno", "Novalgin": "Dipirona", "Colchis": "Colchicina", "Duoflam": "Dipropionato de betametasona + fosfato de betametasona",
+    "Maxcef": "Cefepima", "Clocef": "Cefepima", "Keflin": "Cefalotina", "Mefex": "Axetil cefuroxima", "Vancomin": "Vancomicina",
+    "Vancomic": "Vancomicina", "Spox": "Polimixina B", "Unasyn": "Ampicilina|Sulbactam", "Novamox": "Amoxicilina|Clavulanato de potássio",
+    "Benzetacil": "Benzilpenicilina benzatina", "Pantozol": "Pantoprazol", "Digesan": "Bromoprida", "Digestina": "Bromoprida",
+    "Floratil": "Saccharomyces boulardii", "Proctyl": "Cinchocaína|Policresuleno", "Flebogamma": "Imunoglobulina humana",
+    "Timoglobulina": "Imunoglobulina de coelho anti-timócitos humanos", "Dysport": "Toxina botulínica a",
+    "Daflon": "Diosmina|Hesperidina", "Diosmin": "Diosmina|Hesperidina", "Perivasc": "Diosmina|Hesperidina",
+    "Selene": "Acetato de ciproterona|Etinilestradiol", "Ocupress": "Dorzolamida", "Doss": "Colecalciferol", "Biomag": "Sibutramina",
+    "Parinex": "Heparina", "Varivax": "Vacina varicela-zóster atenuada (Oka/Merck)",
+    "Blue patente v": "Patent blue v ci 42051 e131", "Patent blue v": "Patent blue v ci 42051 e131",
+    # nome genérico no campo do medicamento, princípio registrado com um componente a mais ou trocado
+    "Levotiroxina": "Levotiroxina", "Iohexol": "Ioexol", "Midodrine": "Midodrina",
+    "Albecet": _ANFO_CL, "Ambisom": "Anfotericina B liposomal",
+})
+# Flagyl injetável e oral; o creme com nistatina não aparece nessas notificações
+CORRECOES_PAR["Flagyl", "Metronidazol|Nistatina"] = "Metronidazol"
+CORRECOES_PAR["Benadryl", "Acrivastine"] = "Difenidramina"
+
 # Linha sem princípio registrado: nomes inequívocos que apontam um único produto.
 # "COVID-19 vaccine" (sem fabricante) e "Vacina COVID-19 (recombinante)" (mais de um fabricante) ficam como estão.
 SINONIMOS = {
@@ -87,6 +117,10 @@ UNIR = {
     "benzilpenicilina benzatina": ["benzilpenicilina benzatina, penicilina g benzatina"],
     "anfotericina b": ["amfotericina b", "amphotericin b deoxycholate"],
     "doxorrubicina lipossomal": ["pegylated liposomal doxorubicin", "liposomal doxorubicin", "doxorrubicina lipossomal peguilado"],
+    "isavuconazônio": ["isavuconazole"], "clavulanato de potássio": ["ácido clavulânico"], "salbutamol": ["salbutamol micronizado"],
+    "condroitina": ["condroitina de sódio"], "vacina pneumocócica conjugada 10v": ["vacina pneumocócica 10v"],
+    # escetamina e dextrocetamina são dois nomes do isômero S(+)
+    "escetamina": ["dextrocetamina"], "goserrelina": ["acetato de gosserrelina"],
     # o sal faz parte do nome do fármaco
     "fumarato de dimetila": ["dimetila"], "sulfato ferroso": ["ferroso"],
     "sulfato de magnésio": ["sulfato de magnésio heptaidratado"], "folinato de cálcio": ["ácido folínico"],
@@ -193,7 +227,7 @@ def principio(texto):
         original = re.sub(r"\s+", " ", p.lower()).strip()
         p = SAIS.sub(" ", p.lower())
         p = re.sub(r"^\s*(de|do|da)\s+", "", re.sub(r"\s+", " ", p).strip())
-        if SO_ANION.match(p) or SO_MINERAL.match(chave(p)):
+        if SO_ANION.match(p) or SO_MINERAL.match(chave(p)) or original in ("fumarato ferroso", "ferrous fumarate"):
             p = original
         p = ESTER_DEPOIS.sub(r"\2 de \1", p)
         p = BIOSSIMILAR.sub("", p).strip()
@@ -226,6 +260,10 @@ def agrupar(nomes, principios):
     tem = ~p.isin(["", "None"])
     corr = nomes.map(CORRECOES)
     corr = corr.where(corr.notna(), pd.Series([CORRECOES_PAR.get(x) for x in zip(nomes, p)], index=nomes.index, dtype=object))
+    # onde o registro já está certo não há correção a contar
+    pares = {(c, x) for c, x in zip(corr[corr.notna()], p[corr.notna()])}
+    iguais = {(c, x) for c, x in pares if x not in ("", "None") and _grupo(c) == _grupo(x)}
+    corr = corr.where(pd.Series([(c, x) not in iguais for c, x in zip(corr, p)], index=nomes.index))
     base = corr.fillna(p.where(tem)).fillna(nomes.map(ALIAS)).fillna(nomes)
     via = pd.Series("princípio ativo registrado", index=nomes.index)
     via[corr.notna()] = "correção pela bula"

@@ -11,9 +11,9 @@ Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobr
 | | |
 |---|---|
 | Notificações analisadas | 363.820 |
-| Medicamentos (agrupados por princípio ativo) | 1.029 |
-| Pares com sinal pelo critério de Evans | 34.610 |
-| Pares com concordância dos três métodos (3/3) | 29.381 |
+| Medicamentos (agrupados por princípio ativo) | 1.007 |
+| Pares com sinal pelo critério de Evans | 34.580 |
+| Pares com concordância dos três métodos (3/3) | 29.357 |
 
 Base: arquivos abertos do VigiMed com notificações incluídas até 06/12/2026 (arquivos publicados pela Anvisa em 16/12/2026). Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). O pipeline para sem tocar nos dados publicados se a leitura de algum dos três arquivos não bater com o número de linhas, se as exclusões não fecharem com o N ou se um controle positivo cair abaixo de 2/3. Os testes (`pytest`) são separados e devem ser rodados depois de gerar, porque conferem os JSON gerados.
 
@@ -88,7 +88,7 @@ Os CSVs são lidos sem tratar aspas como delimitador (`csv.QUOTE_NONE`): nesta e
 | Regra | O que faz | Exemplo |
 |---|---|---|
 | Princípio ativo registrado | usa o princípio que o VigiMed codificou naquela linha (WHODrug, 99,5% das linhas suspeitas), ignorando maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e língua | Vancomycin e Cloridrato de vancomicina → Vancomicina |
-| Correção pela bula | codificação comprovadamente errada no VigiMed | Dotarem e Clariscan (registrados como gadobenato) → Gadoterato de meglumina; Noripurum EV (registrado como polimaltose) → Sacarato de óxido férrico |
+| Correção pela bula | marca codificada com outro fármaco no VigiMed; a lista completa está na página Método | Dotarem e Clariscan (registrados como gadobenato) → Gadoterato de meglumina; Noripurum EV (registrado como polimaltose) → Sacarato de óxido férrico |
 | Sem princípio registrado | nome inequívoco da lista revisada; senão o nome fica como veio | Wegovy → Semaglutida |
 
 Como o grupo vem da linha, um mesmo nome comercial usado para fármacos diferentes não é forçado num grupo só (Taxilan aparece como paclitaxel e como perazina). Ésteres **não** são removidos, porque mudam a formulação: dipropionato de betametasona, acetato de betametasona e betametasona são grupos diferentes. Fosfato, succinato e outros só são unidos ao fármaco base quando estão na lista revisada `UNIR` (succinato de ribociclibe = ribociclibe; fosfato de clindamicina = clindamicina). Formulações lipossomais de doxorrubicina e anfotericina B ficam em grupos próprios. Quando o sal é o próprio fármaco (cloreto de sódio, carbonato de lítio, sulfato de magnésio), ele não é removido.
@@ -105,7 +105,7 @@ O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram 
 | ROR | (a·d) ÷ (b·c), IC 95% log-normal | limite inferior > 1 [2, 3] |
 | IC | log₂[(a+0,5) ÷ (E+0,5)], E = (a+b)(a+c)/N | IC025 > 0, aproximação analítica [4, 5] |
 
-Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com c = 0 (o evento só aparece com aquele medicamento) ficam de fora, porque PRR e ROR não têm valor definido; na base atual são 107.
+Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com c = 0 (o evento só aparece com aquele medicamento) ficam de fora, porque PRR e ROR não têm valor definido; na base atual são 109.
 
 O consenso (0 a 3) é o número de métodos que apontam sinal. "Concordância 3/3" significa que os três métodos apontam sinal. Continua sendo hipótese, não confirmação clínica.
 
