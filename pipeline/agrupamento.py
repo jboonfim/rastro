@@ -18,6 +18,30 @@ CORRECOES = {
     "Diprospan": "Dipropionato de betametasona + fosfato de betametasona",
 }
 
+# Erro de codificação só em parte das linhas da marca: corrige apenas o par (nome, princípio registrado errado).
+_FERRO_EV = "Sacarato de óxido férrico"
+_ESCOPOLAMINA = "Bromidrato de hiosciamina"
+CORRECOES_PAR = {
+    ("Noripurum ev", "Hidróxido férrico polimaltose"): _FERRO_EV,
+    ("Sacarato de hidroxido ferrico interlabo", "Hidróxido férrico polimaltose"): _FERRO_EV,
+    ("Sucrofer", "Complexo succinil-proteína de ferro"): _FERRO_EV,
+    ("Tazocin", "Azitromicina"): "Piperacilina|Tazobactam",
+    ("Alenia", "Esomeprazol magnésico"): "Budesonida|Formoterol",
+    ("Avastin", "Sinvastatina"): "Bevacizumabe",
+    ("Avastin", "Atorvastatina cálcica"): "Bevacizumabe",
+    ("Tylex", "Paracetamol"): "Fosfato de codeína|Paracetamol",
+    ("Tylex", "Maleato de carbinoxamina|Paracetamol|Cloridrato de fenilefrina"): "Fosfato de codeína|Paracetamol",
+    ("Prysma", "Omeprazol"): "Eszopiclona",
+    ("Gencix", "Carica papaya leaf|Pumice"): "Gencitabina",
+    # escopolamina e hiosciamina são fármacos diferentes
+    **{(n, _ESCOPOLAMINA): "Escopolamina" for n in ("Escopolamina", "Escopolamina Llorens", "Scopolamin", "Scopolamine", "Hioscina")},
+}
+
+# Formulações que não são intercambiáveis com a convencional e que o VigiMed mistura.
+_DOXO_LIPO, _ANFO_CL = "Doxorrubicina lipossomal", "Anfotericina B complexo lipídico"
+CORRECOES.update({n: _DOXO_LIPO for n in ("Doxopeg", "Clorhidrato de doxorrubicina liposomal")})
+CORRECOES.update({n: _ANFO_CL for n in ("Abelcet", "Ampholip", "Anfotericina b complejo lipidico", "Anfotericina b complejo lipidico imedic")})
+
 # Linha sem princípio registrado: nomes inequívocos que apontam um único produto.
 # "COVID-19 vaccine" (sem fabricante) e "Vacina COVID-19 (recombinante)" (mais de um fabricante) ficam como estão.
 SINONIMOS = {
@@ -52,13 +76,65 @@ GRAFIAS = {"docetaxol": "docetaxel", "propomol": "propofol", "metamizol": "dipir
            # ácido gadotérico e gadoterato de meglumina são o mesmo contraste (rotulagem Anvisa do Clariscan)
            "ácido gadotérico": "gadoterato de meglumina", "acido gadoterico": "gadoterato de meglumina",
            "gadoteric acid": "gadoterato de meglumina"}
+# Sais, variantes de grafia e pró-fármacos revisados à mão que contam como o mesmo fármaco. Lista explícita: uma regra
+# genérica juntaria o que não deve (benzoato de sódio, decanoato de haloperidol, palmitato de paliperidona).
+UNIR = {
+    # grafia
+    "oxacilina": ["oxacillin"], "bupivacaína": ["bupivacaine"], "risanquizumabe": ["risankizumab"], "lisdexanfetamina": ["lisdexamfetamine"],
+    "hidroxicloroquina": ["hydroxychloroquine"], "piperacilina": ["piperacillin"], "vimblastina": ["vinblastine"],
+    "varfarina": ["warfarin"], "certolizumabe pegol": ["certolizumab"], "anlodipino": ["amlodipine"],
+    "levofloxacino": ["levofloxacino , levofloxacino"], "formoterol": ["formoterol , de formoterol"],
+    "benzilpenicilina benzatina": ["benzilpenicilina benzatina, penicilina g benzatina"],
+    "anfotericina b": ["amfotericina b", "amphotericin b deoxycholate"],
+    "doxorrubicina lipossomal": ["pegylated liposomal doxorubicin", "liposomal doxorubicin", "doxorrubicina lipossomal peguilado"],
+    # o sal faz parte do nome do fármaco
+    "fumarato de dimetila": ["dimetila"], "sulfato ferroso": ["ferroso"],
+    "sulfato de magnésio": ["sulfato de magnésio heptaidratado"], "folinato de cálcio": ["ácido folínico"],
+    # sais
+    "ribociclibe": ["succinato de ribociclibe"], "quetiapina": ["hemifumarato de quetiapina", "quetiapine"],
+    "primaquina": ["fosfato de primaquina"], "cloroquina": ["difosfato de cloroquina"],
+    "ciprofloxacino": ["lactato de ciprofloxacino"], "clopidogrel": ["bissulfato de clopidogrel"],
+    "metoprolol": ["succinato de metoprolol"], "escitalopram": ["oxalato de escitalopram"],
+    "milrinona": ["lactato de milrinona"], "haloperidol": ["haloperidol lactate"],
+    "claritromicina": ["clarithromycin lactobionate"], "niraparibe": ["tosilato de niraparibe"],
+    "ruxolitinibe": ["fosfato de ruxolitinibe"], "desvenlafaxina": ["succinato de desvenlafaxina"],
+    "sorafenibe": ["tosilato de sorafenibe"], "nintedanibe": ["esilato de nintedanibe"],
+    "oseltamivir": ["fosfato de oseltamivir"], "palbociclibe": ["palbociclib isethionate"],
+    "rivastigmina": ["hidrogenotartarato de rivastigmina"], "dapagliflozina": ["dapagliflozina propanodiol"],
+    "bisoprolol": ["hemifumarato de bisoprolol"], "metaraminol": ["bitartarato de metaraminol"],
+    "darunavir": ["etanolato de darunavir", "propilenoglicolato de darunavir"], "trametinibe": ["dimetilsulfóxido de trametinibe"],
+    "cabozantinibe": ["cabozantinibe s-malato"], "eltrombopague": ["eltrombopague olamina"],
+    "edoxabana": ["tosilato de edoxabana"], "sunitinibe": ["malato de sunitinibe"], "tafenoquina": ["succinato de tafenoquina"],
+    "siponimode": ["ácido fumárico siponimode"], "lapatinibe": ["ditosilato de lapatinibe"],
+    "alogliptina": ["benzoato de alogliptina"], "cobimetinibe": ["hemifumarato de cobimetinibe"],
+    "talazoparibe": ["tosilato de talazoparibe"], "sitagliptina": ["fosfato de sitagliptina"],
+    "sumatriptana": ["succinato de sumatriptana"], "solifenacina": ["succinato de solifenacina"],
+    "rizatriptana": ["benzoato de rizatriptana"], "perindopril": ["perindopril arginina", "perindopril erbumina"],
+    "montelucaste": ["montelucaste de sódio"], "biperideno": ["lactato de biperideno"],
+    "nafazolina": ["nitrato de nafazolina"], "clorexidina": ["gliconato de clorexidina"], "doxiciclina": ["hiclato de doxiciclina"],
+    "tofacitinibe": ["tofacitinib aspartate"], "vortioxetina": ["vortioxetine lactate"], "periciazina": ["periciazine mesilate"],
+    "tafamidis": ["tafamidis meglumina"], "cetorolaco": ["trometamol cetorolaco"], "sultamicilina": ["tosilato de sultamicilina"],
+    "diclofenaco": ["diclofenaco , diclofenaco de potássio", "diclofenaco de potássio", "diclofenaco dietilamônio",
+                    "resinato de diclofenaco", "diclofenaco colestiramina", "diclofenaco epolamina"],
+    "octreotida": ["acetato de octreotida"], "lanreotida": ["acetato de lanreotida"], "icatibanto": ["acetato de icatibanto"],
+    "degarelix": ["acetato de degarelix"], "leuprorrelina": ["acetato de leuprorrelina"],
+    "terlipressina": ["acetato de terlipressina"], "glatirâmer": ["acetato de glatirâmer"], "caspofungina": ["acetato de caspofungina"],
+    # pró-fármacos de mesmo efeito; corticoides de depósito e os demais ésteres continuam separados
+    "clindamicina": ["fosfato de clindamicina", "palmitato de clindamicina"], "dexametasona": ["fosfato de dexametasona"],
+    "metronidazol": ["benzoilmetronidazol"], "etoposídeo": ["fosfato de etoposídeo"],
+    "abiraterona": ["acetato de abiraterona"], "fludarabina": ["fosfato de fludarabina"],
+}
+# Excipientes que o WHODrug lista junto do princípio, e glicose que só torna a bupivacaína hiperbárica.
+SO_EXCIPIENTE = {"iobitridol": {"calcium edetate", "trometamol", "edetato de cálcio"}, "gadoteridol": {"calteridol calcium", "calteridol", "trometamol"},
+                 "bupivacaína": {"glicose"}}
+
 # PTs do MedDRA que só diferem no nome do local de administração (mesmo HLGT "Reações no local de administração").
 # Infusão, punção, incisão etc. ficam separados: são situações clínicas diferentes.
 LOCAL_ADM = re.compile(r"\bno local d[ae] (aplicação|applicação|injeção|vacinação|administração)\b")
 
 # Sais e hidratos que não mudam o fármaco ("Varfarina sódica" = "Varfarina", "Dipirona monoidratada" = "Dipirona").
-# Ésteres ficam: acetato, valerato, (di)propionato mudam a formulação. Fosfato e succinato também ficam, porque às vezes
-# são éster ("fosfato sódico de betametasona") e o nome não permite distinguir do sal.
+# Ésteres ficam: acetato, valerato, (di)propionato mudam a formulação. Fosfato, succinato e outros só saem quando estão
+# em UNIR, porque às vezes são éster ("fosfato sódico de betametasona") e o nome não permite distinguir do sal.
 SAIS = re.compile(r"\b(di)?(cloridrato|bromidrato|sulfato|maleato|mesilato|besilato|fumarato|hemitartarato|tartarato|"
                   r"citrato|s[oó]dic[oa]|dis+[oó]dic[oa]|pot[aá]ssic[oa]|c[aá]lcic[oa]|magn[eé]sic[oa]|"
                   r"(mono|di|tri|tetra|penta|hexa|hepta|sesqui|hemi|hemipenta|hemiepta)?\s?-?\s?h?idrat(ad)?[oa]|anidr[oa]|s[oó]dic[aá]|"
@@ -96,6 +172,15 @@ def chave(s):
     return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
+def _dobra(p):
+    """Radical com grafia internacional: vancomycin = vancomicina, phenytoin = fenitoina."""
+    k = raiz(chave(p))
+    return k if any(w in NAO_FUNDIR for w in k.split()) else re.sub("y", "i", k.replace("ph", "f").replace("th", "t"))
+
+
+_UNIR = {_dobra(v): canon for canon, vs in UNIR.items() for v in [canon, *vs]}
+
+
 def slug(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
@@ -115,16 +200,19 @@ def principio(texto):
         if BIOLOGICO.search(p):
             p = SUFIXO_FDA.sub("", p)
         p = GRAFIAS.get(p, p)
+        p = _UNIR.get(_dobra(p), p)
         if p:
             partes.append(p)
     partes = sorted(set(partes), key=chave)
+    for farmaco, extras in SO_EXCIPIENTE.items():
+        if farmaco in partes and all(x == farmaco or x in extras for x in partes):
+            partes = [farmaco]
     return " + ".join(partes).capitalize() if partes else texto
 
 
 def _grupo(p):
     """Chave de agrupamento: princípio sem sal, com radical e grafia internacional (vancomycin = vancomicina)."""
-    k = raiz(chave(principio(p)))
-    return k if any(w in NAO_FUNDIR for w in k.split()) else re.sub("y", "i", k.replace("ph", "f").replace("th", "t"))
+    return _dobra(principio(p))
 
 
 def _ingles(s):
@@ -137,6 +225,7 @@ def agrupar(nomes, principios):
     p = principios.fillna("").str.strip()
     tem = ~p.isin(["", "None"])
     corr = nomes.map(CORRECOES)
+    corr = corr.where(corr.notna(), pd.Series([CORRECOES_PAR.get(x) for x in zip(nomes, p)], index=nomes.index, dtype=object))
     base = corr.fillna(p.where(tem)).fillna(nomes.map(ALIAS)).fillna(nomes)
     via = pd.Series("princípio ativo registrado", index=nomes.index)
     via[corr.notna()] = "correção pela bula"
@@ -147,10 +236,11 @@ def agrupar(nomes, principios):
     sem = set(base[~tem & corr.isna()])
     k = {x: (_grupo(x) if x not in sem or _grupo(x) in conhecidos else "=" + chave(x)) for x in unicos}
     chaves = base.map(k)
-    rotulo = base.map(lambda x: ROTULOS.get(x) or (x if chave(principio(x)) == chave(x) else principio(x)))
+    rotulo = base.map(lambda x: ROTULOS.get(x) or (x if "|" not in x and chave(principio(x)) == chave(x) else principio(x)))
     tab = pd.DataFrame({"k": chaves, "r": rotulo}).value_counts().reset_index(name="w")
     tab["en"] = _ingles(tab.r)
     exibir = tab.sort_values(["en", "w"], ascending=[True, False]).drop_duplicates("k").set_index("k").r
+    exibir = exibir.replace({"Anfotericina b": "Anfotericina B", "Anfotericina b complexo lipídico": _ANFO_CL})
     return chaves.map(exibir), via
 
 

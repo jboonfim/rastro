@@ -108,3 +108,26 @@ def test_aliases_da_reauditoria():
     assert principio("Benzoato de sódio") == "Benzoato de sódio"
     assert principio("Aflibercept beta") == "Aflibercept beta"
     assert "alfa" in principio("Daratumumab|Vorhyaluronidase alfa")
+
+
+def test_revisao_dos_200_maiores_grupos():
+    for a, b in [("Oxacillin", "Oxacilina sódica"), ("Hemifumarato de quetiapina", "Quetiapine"), ("Risankizumab", "Risanquizumabe"),
+                 ("Succinato de ribociclibe", "Ribociclibe"), ("Fosfato de clindamicina", "Clindamicina"), ("Hydroxychloroquine", "Sulfato de hidroxicloroquina"),
+                 ("Cloridrato de bupivacaína|Glicose", "Bupivacaine"), ("Calcium edetate|Iobitridol|Trometamol", "Iobitridol")]:
+        assert principio(a) == principio(b), (a, b)
+    assert principio("Fumarato de dimetila") == "Fumarato de dimetila"
+    assert principio("Sulfato ferroso") == "Sulfato ferroso"
+    # depósito, lipossomal e fármacos parecidos não se juntam
+    for a, b in [("Decanoato de haloperidol", "Haloperidol"), ("Palmitato de paliperidona", "Paliperidona"), ("Acetato de dexametasona", "Dexametasona"),
+                 ("Anfotericina B liposomal", "Amfotericina b"), ("Pegylated liposomal doxorubicin", "Cloridrato de doxorrubicina"),
+                 ("Hidroxicloroquina", "Cloroquina"), ("Trometamol", "Trometamol cetorolaco")]:
+        assert principio(a) != principio(b), (a, b)
+
+
+def test_marca_com_principio_errado():
+    nomes = pd.Series(["Noripurum ev", "Noripurum", "Avastin", "Avastin", "Tazocin", "Escopolamina", "Doxopeg", "Abelcet"])
+    princ = pd.Series(["Hidróxido férrico polimaltose", "Hidróxido férrico polimaltose", "Sinvastatina", "Bevacizumabe", "Azitromicina",
+                       "Bromidrato de hiosciamina", "Cloridrato de doxorrubicina", "Anfotericina B liposomal"])
+    u, _ = agrupar(nomes, princ)
+    assert list(u) == ["Sacarato de óxido férrico", "Hidróxido férrico polimaltose", "Bevacizumabe", "Bevacizumabe",
+                       "Piperacilina + tazobactam", "Escopolamina", "Doxorrubicina lipossomal", "Anfotericina B complexo lipídico"]
