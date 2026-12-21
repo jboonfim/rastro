@@ -5,3 +5,4 @@ __pycache__/
 documentos/
 /*.pdf
 auditoria-*.md
+site/data/
