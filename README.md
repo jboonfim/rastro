@@ -129,38 +129,37 @@ Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a
 
 ### Conferência com o painel da Anvisa
 
-> Esta conferência foi feita com os arquivos publicados até 13/09/2026 (N = 349.774 na época) e ainda não foi refeita com os arquivos de 16/12/2026.
+Em 21/12/2026 comparamos os arquivos abertos de 16/12/2026 com o [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia), pela API pública de leitura do Power BI. Pedidos, respostas e scripts estão em `evidencias/painel-anvisa-2026-12-21/`.
 
-O [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia) (Power BI) foi conferido pela API pública de leitura do Power BI em 05/12/2026. A estrutura do relatório tem três filtros fixos: medicamento com papel "Suspeito", notificação enviada ao VigiLyze e exclusão de ensaios clínicos (COPEC). O Rastro aplica o primeiro. Os arquivos abertos não trazem os campos dos outros dois, então não dá para conferir só por eles se esses filtros já vêm aplicados.
-
-A diferença que sobra tem duas causas, ambas medidas no próprio modelo do painel:
-
-1. **Casos repetidos.** Nas consultas por "Identificação única no mundo", IDs mundiais com 2 ou 3 notificações aparecem contados uma vez na medida "Total de notificações". Quando uma empresa envia o mesmo caso mais de uma vez, as notificações têm IDs diferentes no VigiMed e o mesmo ID mundial. O arquivo aberto **não traz esse campo**, então o Rastro não tem como juntar. As consultas por ID mundial são amostras de 500 IDs, só de Infliximabe e Golimumabe, e a fórmula da medida não é pública: é evidência compatível com essa regra, não a reconstrução completa do painel.
-2. **Data.** O painel foi atualizado em 16/11/2026; o arquivo aberto vai até 13/09/2026.
-
-| | Notificações |
+| | |
 |---|---|
-| Painel, sem descontar repetidas | 357.278 |
-| Painel, casos repetidos pelo ID mundial | − 6.929 |
-| Painel, card de total (Total de notificações) | 348.373 |
-| Arquivo aberto com ao menos um suspeito | 350.890 |
-| Rastro (suspeito identificado e reação registrada) | 349.774 |
+| Card de total do painel | 362.444 |
+| Rastro | 363.820 (0,4% a mais) |
+| Princípios ativos em comum (painel × arquivo de medicamentos) | 3.605 |
+| Com número idêntico | 2.887 (80%) |
+| Com diferença de até 1% | 3.054 (85%) |
 
-Por princípio ativo (mesmo princípio exatamente como codificado):
+Para dez princípios, a maioria entre os de maior diferença, cruzamos os IDs das notificações um a um:
 
-| Princípio | Card do painel | Medida do painel sem juntar repetidas | Arquivo aberto |
-|---|---|---|---|
-| Infliximabe | 11.878 | 12.867 | 12.867 |
-| Golimumabe | 4.154 | 4.297 | 4.322 |
+| Princípio | IDs no arquivo de medicamentos | Sem linha no arquivo de notificações | IDs no painel | IDs mundiais distintos | Card do painel |
+|---|---|---|---|---|---|
+| Infliximabe | 13.224 | 62 | 13.166 | 12.233 | 12.233 |
+| Dipirona | 5.682 | 12 | 5.671 | 5.665 | 5.665 |
+| Golimumabe | 4.435 | 36 | 4.400 | 4.265 | 4.265 |
+| Secuquinumabe | 2.230 | 295 | 1.936 | 1.913 | 1.913 |
+| Succinato de ribociclibe | 2.104 | 332 | 1.776 | 1.725 | 1.725 |
 
-Dos 38 princípios consultados (infliximabe, golimumabe, dipirona, semaglutida, morfina, varfarina, vancomicina e combinações), 29 dão exatamente o mesmo número na medida "Total de notificações Ponte" do painel (igual à do card nos três princípios em que as duas foram consultadas) e no arquivo de medicamentos, e outros 7 diferem em 1 a 17 notificações. Os números do "arquivo aberto" acima contam todas as notificações do arquivo de medicamentos. No Rastro entram só as que também estão no arquivo de notificações e têm reação: Infliximabe 12.867 − 62 sem notificação − 12 sem reação + 60 de outras codificações = 12.853; Golimumabe 4.322 − 35 − 3 = 4.284. As fórmulas internas das medidas do painel não são públicas, e elas não somam exatamente entre si, então a conta acima é uma conferência, não uma reconstrução do painel.
+Nos dez, a diferença tem duas causas:
 
-Os números do Rastro também foram recalculados por um script independente, só com o módulo `csv` do Python, direto dos arquivos: o N, as exclusões e o par Morfina × Miose (324 casos, 80 graves, 2 fatais) bateram exatamente.
+1. **Casos repetidos.** O card é igual ao número de identificações mundiais distintas. Notificações diferentes do mesmo caso contam uma vez no painel. O arquivo aberto não traz esse campo, então o Rastro conta notificações.
+2. **Notificações sem registro principal.** Todos os IDs que só existem no arquivo de medicamentos não têm linha no arquivo de notificações. O Rastro também os exclui.
+
+Fora isso, as notificações são as mesmas: só 19 IDs aparecem no painel e não no arquivo, somando os dez princípios. Nos demais princípios comparamos apenas as contagens.
 
 ## Limitações
 
 - Notificação espontânea tem subnotificação e viés: medicamentos novos ou em evidência na mídia são mais notificados.
-- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (Infliximabe: 12.853 no Rastro contra 11.878 casos no painel). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%).
+- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (no Infliximabe, 13.166 notificações no painel correspondem a 12.233 casos). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%).
 - Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um [6].
 - O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
 - O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
