@@ -19,14 +19,18 @@ Detecção de sinais de segurança de medicamentos com os dados abertos da Anvis
 ![JavaScript](https://img.shields.io/badge/site-JS_puro,_sem_build-0F1B2A?style=flat-square&logo=javascript&logoColor=white)
 ![Dados](https://img.shields.io/badge/dados-VigiMed_|_dez_2026-D92D3A?style=flat-square)
 
-[O que faz](#o-que-faz) · [Como funciona](#como-funciona) · [Rodar](#rodar) · [Dá para confiar?](#dá-para-confiar) · [Limites](#limites) · [Método completo](docs/METODO.md)
+### [Acessar o Rastro → jaksonb.dev/rastro](https://jaksonb.dev/rastro)
+
+[O que faz](#o-que-faz) · [Como funciona](#como-funciona) · [Validação](#validação) · [Como interpretar](#como-interpretar) · [Método completo](docs/METODO.md)
 
 <br />
 
+<a href="https://jaksonb.dev/rastro">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/inicio-escuro.png">
   <img src="docs/img/inicio-claro.png" alt="Página inicial do Rastro, com a busca por medicamento e os sinais mais fortes" width="100%">
 </picture>
+</a>
 
 </div>
 
@@ -109,103 +113,35 @@ Se não houvesse relação, seriam esperados cerca de 3,5 casos. Foram 72.
 
 Três de três: **concordância 3/3**. As fórmulas, os critérios e as referências estão em [docs/METODO.md](docs/METODO.md).
 
-## Rodar
+## Validação
 
-Só quer ver o site? Os dados já vêm gerados no repositório. Basta um servidor local:
+| O que foi verificado | Resultado |
+|---|---|
+| **Sinais conhecidos** | 9 de 9 associações já descritas em bula ou na literatura aparecem com concordância 3/3, como varfarina e hemorragia, e clozapina e neutropenia |
+| **Contagens** | refeitas de forma independente a partir dos arquivos originais da Anvisa, fármaco por fármaco |
+| **Codificação** | 132 correções de marcas registradas com outro fármaco, todas publicadas na página [Método](https://jaksonb.dev/rastro/#/metodo) |
+| **Painel da Anvisa** | 3.605 princípios ativos comparados com o painel oficial: 80% com número idêntico e 85% com diferença de até 1% |
+| **Testes** | fórmulas, leitura, agrupamento e dados publicados têm testes automáticos |
 
-```bash
-cd site
-python -m http.server 8000
-```
+O Rastro conta notificações e reúne os nomes do mesmo fármaco. O painel da Anvisa conta casos únicos e lista cada princípio como foi registrado, por isso os totais podem diferir. A comparação está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).
 
-Abra <http://localhost:8000>.
+## Como interpretar
 
-<details>
-<summary><b>Gerar os dados do zero ou atualizar com arquivos novos da Anvisa</b></summary>
+- **Sinal não é risco.** Sem saber quantas pessoas usaram cada medicamento, os números não medem incidência nem comparam qual é mais seguro.
+- **Nem toda reação é notificada.** Medicamentos novos ou em evidência tendem a ser mais notificados.
+- **Um caso pode ter mais de uma notificação.** O arquivo aberto não traz a identificação mundial usada para juntá-las.
 
-<br />
+As limitações completas estão em [docs/METODO.md](docs/METODO.md#limitações).
 
-**1.** Instale as dependências (testado com Python 3.9):
+## Créditos e licença
 
-```bash
-pip install -r requirements-dev.txt
-```
-
-**2.** Baixe os três arquivos do VigiMed no [diretório de dados abertos da Anvisa](https://dados.anvisa.gov.br/dados/) e coloque em `documentos/`. Eles não estão no repositório porque o de notificações passa do limite de 100 MB do GitHub.
-
-```
-documentos/VigiMed_Notificacoes.csv
-documentos/VigiMed_Reacoes.csv
-documentos/VigiMed_Medicamentos.csv
-```
-
-**3.** Gere e teste (alguns minutos):
-
-```bash
-python -m pipeline.gerar
-python -m pytest
-```
-
-Para ler de outra pasta, use `VIGIMED_DIR=caminho/da/pasta` antes dos dois comandos.
-
-O pipeline para **sem tocar nos dados publicados** se a leitura não bater com o número de linhas dos arquivos, se as exclusões não fecharem com o total ou se um sinal conhecido deixar de aparecer.
-
-</details>
-
-<details>
-<summary><b>Estrutura do projeto</b></summary>
-
-<br />
-
-```
-pipeline/
-  dados.py         leitura dos CSVs do VigiMed
-  agrupamento.py   nomes e princípios -> fármaco; correções de codificação
-  medidas.py       PRR, ROR, qui-quadrado e IC: as fórmulas, isoladas
-  gerar.py         monta os JSON do site (ponto de entrada)
-site/              front estático (HTML, CSS e JS, sem build)
-tests/             fórmulas, leitura, agrupamento e JSON gerados
-docs/              método completo e imagens
-evidencias/        comparação com o painel da Anvisa: respostas e scripts
-logo/              marca em SVG, PNG, PDF e ícones
-```
-
-</details>
-
-## Dá para confiar?
-
-A resposta não deve depender da palavra do autor. O que foi conferido:
-
-- **Encontra o que já se sabe.** Nove associações conhecidas, como varfarina e hemorragia ou clozapina e neutropenia, aparecem com concordância 3/3.
-- **Bate com o arquivo original.** As contagens dos fármacos foram refeitas a partir dos CSVs crus. As diferenças vêm das correções de codificação, todas publicadas.
-- **As correções são públicas.** Algumas marcas estão codificadas com outro fármaco no VigiMed (Tridil, que é nitroglicerina, aparece também como trifluoperazina). São 132 correções em 4.731 notificações (1,3%), listadas uma a uma na página Método do site.
-- **Foi comparado com o painel da Anvisa.** Em 21/12/2026, 2.887 de 3.605 princípios ativos tinham número idêntico e 3.054 ficavam a até 1%. Pedidos, respostas e scripts estão em [`evidencias/`](evidencias/).
-
-<details>
-<summary><b>Por que alguns números diferem do painel da Anvisa?</b></summary>
-
-<br />
-
-- **O painel conta casos, o Rastro conta notificações.** O painel junta notificações com a mesma identificação mundial. Esse campo não vem no arquivo aberto. No infliximabe, 13.166 notificações viram 12.233 casos.
-- **O Rastro agrupa.** No painel, "Ribociclibe" e "Succinato de ribociclibe" são itens separados. Aqui são um só.
-- **O Rastro corrige codificação.** O painel mostra o dado como foi registrado.
-
-A comparação completa está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).
-
-</details>
-
-## Limites
-
-- **Não mede risco.** Não se sabe quantas pessoas usaram cada medicamento, então os números não servem para calcular taxas nem para comparar qual é mais seguro.
-- **Notificação tem viés.** Muita reação nunca é notificada, e medicamentos novos ou na mídia são mais notificados.
-- **Pode haver caso repetido.** Sem a identificação mundial, não dá para juntar com segurança duas notificações do mesmo caso, e isso pode inflar alguns sinais.
-- **"Suspeito" é a opinião de quem notificou**, não uma confirmação.
-- **Ainda pode haver erro de codificação** na origem que não foi identificado.
+- **Dados:** [Notificações em Farmacovigilância](https://dados.gov.br/dados/conjuntos-dados/notificacoes-em-farmacovigilancia), VigiMed/Anvisa, publicados no Portal Brasileiro de Dados Abertos com licença Creative Commons Attribution. O Rastro agrupa nomes, corrige codificações e calcula as medidas a partir deles.
+- **Reações:** termos do MedDRA®, como constam nos dados da Anvisa. MedDRA® é a terminologia médica internacional desenvolvida no âmbito do ICH, que detém o registro da marca.
+- **Medicamentos:** codificados pela Anvisa com o WHODrug, do Uppsala Monitoring Centre.
+- **Código:** [licença MIT](LICENSE). Ela vale para o código do projeto e não cobre os dados nem as terminologias. Para gerar os dados do zero, veja [Reproduzir](docs/METODO.md#reproduzir).
 
 ## Autor
 
 Feito por **Jakson Barros Bonfim** · [LinkedIn](https://www.linkedin.com/in/jaksonb/) · [GitHub](https://github.com/jboonfim)
 
-Achou um número estranho? Conte qual fármaco e qual evento. Erro apontado é erro corrigido.
-
-<sub>Projeto independente, sem vínculo com a Anvisa. Dados: VigiMed, Portal Brasileiro de Dados Abertos. Licença do código: a definir.</sub>
+<sub>Projeto independente e gratuito, sem vínculo com a Anvisa, o ICH ou o Uppsala Monitoring Centre.</sub>

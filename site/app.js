@@ -586,7 +586,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') pop.hidden =
 
 // ---------- método ----------
 function telaMetodo() {
-  const passos = [['dados', 'Os dados'], ['tabela', 'A tabela 2×2'], ['medidas', 'As três medidas'], ['consenso', 'Quando chamamos de sinal'], ['limites', 'Limitações'], ['refs', 'Referências']];
+  const passos = [['dados', 'Os dados'], ['tabela', 'A tabela 2×2'], ['medidas', 'As três medidas'], ['consenso', 'Quando chamamos de sinal'], ['limites', 'Limitações'], ['creditos', 'Créditos'], ['refs', 'Referências']];
   return `<span class="idx">Método</span><h1>Como calculamos.</h1>
   <p class="lead">Cinco passos, do dado bruto ao sinal. Cada medida segue o artigo que a definiu, citado ao lado.</p>
   <div class="met">
@@ -647,6 +647,14 @@ function telaMetodo() {
           <li>Em consultas ao painel da Anvisa, encontramos casos com mais de uma notificação e o mesmo ID mundial contados uma vez. Esse ID não vem no arquivo aberto, então o Rastro conta notificações e pode ficar acima do painel, como no Infliximabe. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
           <li>Os números não servem para calcular taxas nem comparar a segurança de fármacos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>
+        </ul></section>
+
+      <section id="creditos"><h2>Créditos</h2>
+        <ul class="lista">
+          <li><b>Dados:</b> <a href="https://dados.gov.br/dados/conjuntos-dados/notificacoes-em-farmacovigilancia" target="_blank" rel="noopener">Notificações em Farmacovigilância</a>, VigiMed/Anvisa, publicados no Portal Brasileiro de Dados Abertos com licença Creative Commons Attribution. O Rastro agrupa nomes, corrige codificações e calcula as medidas a partir deles.</li>
+          <li><b>Reações:</b> termos do MedDRA®, como constam nos dados da Anvisa. MedDRA® é a terminologia médica internacional desenvolvida no âmbito do ICH, que detém o registro da marca.</li>
+          <li><b>Medicamentos:</b> codificados pela Anvisa com o WHODrug, do Uppsala Monitoring Centre.</li>
+          <li>Projeto independente e gratuito, sem vínculo com essas instituições.</li>
         </ul></section>
 
       <section id="refs"><h2>Referências</h2>

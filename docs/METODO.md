@@ -1,6 +1,6 @@
 # Método
 
-Como o Rastro transforma os arquivos abertos do VigiMed em sinais. Resumo e instalação no [README](../README.md).
+Como o Rastro transforma os arquivos abertos do VigiMed em sinais. Visão geral no [README](../README.md).
 
 ## Universo
 
@@ -56,7 +56,7 @@ Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a
 
 ## Conferência com o painel da Anvisa
 
-Em 21/12/2026 comparamos os arquivos abertos de 16/12/2026 com o [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia), pela API pública de leitura do Power BI. Pedidos, respostas e scripts estão em `evidencias/painel-anvisa-2026-12-21/`.
+Em 21/12/2026 comparamos os arquivos abertos de 16/12/2026 com o [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia), pela API pública de leitura do Power BI.
 
 | | |
 |---|---|
@@ -81,6 +81,8 @@ Nos dez, a diferença tem duas causas:
 1. **Casos repetidos.** O card é igual ao número de identificações mundiais distintas. Notificações diferentes do mesmo caso contam uma vez no painel. O arquivo aberto não traz esse campo, então o Rastro conta notificações.
 2. **Notificações sem registro principal.** Todos os IDs que só existem no arquivo de medicamentos não têm linha no arquivo de notificações. O Rastro também os exclui.
 
+Essa comparação usa o princípio como foi registrado. No site, o total de um fármaco também pode diferir do painel porque o Rastro reúne sais e nomes do mesmo fármaco e corrige marcas codificadas com outro princípio.
+
 Fora isso, as notificações são as mesmas: só 19 IDs aparecem no painel e não no arquivo, somando os dez princípios. Nos demais princípios comparamos apenas as contagens.
 
 ## Limitações
@@ -92,6 +94,17 @@ Fora isso, as notificações são as mesmas: só 19 IDs aparecem no painel e nã
 - O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
 - Fora o local de administração, termos MedDRA parecidos continuam separados.
 - Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 338 notificações sem termo nessa tabela, 22 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
+
+## Reproduzir
+
+Testado com Python 3.9.
+
+1. Instale as dependências: `pip install -r requirements-dev.txt`.
+2. Baixe `VigiMed_Notificacoes.csv`, `VigiMed_Reacoes.csv` e `VigiMed_Medicamentos.csv` no [diretório de dados abertos da Anvisa](https://dados.anvisa.gov.br/dados/) e coloque em `documentos/`. Para ler de outra pasta, use a variável `VIGIMED_DIR`. Os arquivos não estão no repositório porque o de notificações passa do limite de 100 MB do GitHub.
+3. Gere os dados com `python -m pipeline.gerar` e rode os testes com `python -m pytest`.
+4. Para abrir o site localmente, rode `python -m http.server 8000` dentro de `site/`.
+
+O pipeline para sem tocar nos dados publicados se a leitura não bater com o número de linhas dos arquivos, se as exclusões não fecharem com o total ou se um controle positivo cair abaixo de 2/3.
 
 ## Referências
 

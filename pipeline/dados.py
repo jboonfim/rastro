@@ -15,7 +15,7 @@ ARQUIVOS = ("VigiMed_Notificacoes.csv", "VigiMed_Reacoes.csv", "VigiMed_Medicame
 def ler(nome, colunas):
     caminho = DOCS / nome
     if not caminho.exists():
-        raise SystemExit(f"Arquivo não encontrado: {caminho}\nBaixe os CSVs do VigiMed e coloque em documentos/ (veja o README).")
+        raise SystemExit(f"Arquivo não encontrado: {caminho}\nBaixe os CSVs do VigiMed e coloque em documentos/ (veja docs/METODO.md).")
     # \r dentro do campo NOTIFICADOR quebraria a linha; aspas não delimitam campo nesta exportação
     # (tratadas como delimitador, fundem até 594 linhas de Medicamentos num registro só)
     # NUL sai antes do parser: o parser C corta o campo no primeiro NUL
