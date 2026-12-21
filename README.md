@@ -1,31 +1,137 @@
-# Rastro
+<div align="center">
 
-Detecção de sinais de segurança de medicamentos com os dados abertos do **VigiMed**, o sistema de notificação de eventos adversos da Anvisa.
+<br />
 
-Para cada par medicamento × evento adverso, o Rastro monta uma tabela 2×2 sobre todas as notificações e calcula três medidas de desproporcionalidade usadas por agências reguladoras: **PRR**, **ROR** e **IC** (componente de informação do BCPNN, com o intervalo pela aproximação analítica de Norén, não a versão bayesiana completa). O resultado é um site estático onde é possível buscar um medicamento, ver quais eventos aparecem mais do que o esperado e abrir o cálculo de cada sinal.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="logo/svg/rastro-horizontal-escuro.svg">
+  <img src="logo/svg/rastro-horizontal-claro.svg" alt="Rastro" width="380">
+</picture>
 
-> Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.
+<br />
+<br />
 
-## Números da base atual
+**O que o VigiMed revela sobre cada fármaco.**
 
-| | |
-|---|---|
-| Notificações analisadas | 363.820 |
-| Medicamentos (agrupados por princípio ativo) | 1.007 |
-| Pares com sinal pelo critério de Evans | 34.580 |
-| Pares com concordância dos três métodos (3/3) | 29.357 |
+Detecção de sinais de segurança de medicamentos com os dados abertos da Anvisa.
 
-Base: arquivos abertos do VigiMed com notificações incluídas até 06/12/2026 (arquivos publicados pela Anvisa em 16/12/2026). Para atualizar, baixe os CSVs novos e rode o pipeline (abaixo). O pipeline para sem tocar nos dados publicados se a leitura de algum dos três arquivos não bater com o número de linhas, se as exclusões não fecharem com o N ou se um controle positivo cair abaixo de 2/3. Os testes (`pytest`) são separados e devem ser rodados depois de gerar, porque conferem os JSON gerados.
+![Python](https://img.shields.io/badge/python-3.9+-0F1B2A?style=flat-square&logo=python&logoColor=white)
+![pandas](https://img.shields.io/badge/pandas-2.2+-0F1B2A?style=flat-square&logo=pandas&logoColor=white)
+![JavaScript](https://img.shields.io/badge/site-JS_puro,_sem_build-0F1B2A?style=flat-square&logo=javascript&logoColor=white)
+![Dados](https://img.shields.io/badge/dados-VigiMed_|_dez_2026-D92D3A?style=flat-square)
 
-## Como rodar
+[O que faz](#o-que-faz) · [Como funciona](#como-funciona) · [Rodar](#rodar) · [Dá para confiar?](#dá-para-confiar) · [Limites](#limites) · [Método completo](docs/METODO.md)
 
-Testado com Python 3.9.
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/inicio-escuro.png">
+  <img src="docs/img/inicio-claro.png" alt="Página inicial do Rastro, com a busca por medicamento e os sinais mais fortes" width="100%">
+</picture>
+
+</div>
+
+<br />
+
+Todo ano, milhares de reações a medicamentos são notificadas à Anvisa. Uma notificação sozinha diz pouco. Centenas, comparadas com o resto da base, podem mostrar um padrão.
+
+O **Rastro** cruza cada fármaco com cada evento adverso do VigiMed e mede o que aparece **mais do que o esperado**, com três métodos usados em farmacovigilância no mundo todo. Cada número abre a própria conta.
+
+<div align="center">
+
+| 363.820 | 1.007 | 34.580 | 29.357 |
+|:---:|:---:|:---:|:---:|
+| notificações analisadas | fármacos | pares com sinal (Evans) | com concordância 3/3 |
+
+<sub>Notificações incluídas até 06/12/2026. Arquivos publicados pela Anvisa em 16/12/2026.</sub>
+
+</div>
+
+> [!IMPORTANT]
+> Um sinal estatístico é uma hipótese a investigar. Não prova que o medicamento causou o evento e não substitui a avaliação da Anvisa nem de um profissional de saúde.
+
+## O que faz
+
+### Busca pela marca ou pelo princípio ativo
+
+Ozempic, Wegovy e Rybelsus levam à mesma página: semaglutida. Ela mostra quantas notificações existem, quantas são graves e **de onde veio cada número**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/farmaco-escuro.png">
+  <img src="docs/img/farmaco-claro.png" alt="Página da semaglutida, com 2.616 notificações e a origem do número" width="100%">
+</picture>
+
+### Mostra o que se destaca
+
+Os eventos com 3 casos ou mais, com filtro por concordância entre os métodos e por classe de órgão, e exportação em CSV.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/sinais-escuro.png">
+  <img src="docs/img/sinais-claro.png" alt="Lista de sinais da semaglutida, com casos e medidas de cada evento" width="100%">
+</picture>
+
+### Abre a conta de cada sinal
+
+Um clique abre o relatório com a tabela 2×2, as três medidas, cada critério calculado com os números do par, a gravidade e os casos por ano. Dá para imprimir ou salvar em PDF.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/relatorio-escuro.png">
+  <img src="docs/img/relatorio-claro.png" alt="Relatório do sinal semaglutida e pancreatite, com a tabela 2×2 e as medidas" width="100%">
+</picture>
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A[("VigiMed<br/>3 CSVs abertos")] --> B["Leitura<br/>conferida linha a linha"]
+    B --> C["Agrupamento<br/>por princípio ativo"]
+    C --> D["Tabela 2×2<br/>fármaco × evento"]
+    D --> E["PRR"]
+    D --> F["ROR"]
+    D --> G["IC"]
+    E & F & G --> H(["Concordância<br/>0 a 3"])
+    H --> I["Site estático<br/>1 JSON por fármaco"]
+```
+
+**Um exemplo real: semaglutida e pancreatite.**
+
+| | Com pancreatite | Sem pancreatite |
+|---|---:|---:|
+| **Com semaglutida** | **72** | 2.544 |
+| **Outros fármacos** | 418 | 360.786 |
+
+Se não houvesse relação, seriam esperados cerca de 3,5 casos. Foram 72.
+
+| Medida | Pergunta que responde | Vira sinal quando | Neste par |
+|---|---|---|---:|
+| **PRR** | O evento é proporcionalmente mais comum com este fármaco? | PRR ≥ 2, χ² ≥ 4 e 3 casos ou mais | 23,78 ✓ |
+| **ROR** | A chance do evento é maior com este fármaco? | limite inferior do IC 95% > 1 | 24,43 (≥ 18,97) ✓ |
+| **IC** | Continua alto mesmo descontando a incerteza de poucos casos? | IC025 > 0 | 4,17 (IC025 3,78) ✓ |
+
+Três de três: **concordância 3/3**. As fórmulas, os critérios e as referências estão em [docs/METODO.md](docs/METODO.md).
+
+## Rodar
+
+Só quer ver o site? Os dados já vêm gerados no repositório. Basta um servidor local:
+
+```bash
+cd site
+python -m http.server 8000
+```
+
+Abra <http://localhost:8000>.
+
+<details>
+<summary><b>Gerar os dados do zero ou atualizar com arquivos novos da Anvisa</b></summary>
+
+<br />
+
+**1.** Instale as dependências (testado com Python 3.9):
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-**1. Dados.** Baixe os três arquivos do VigiMed no [diretório oficial de dados abertos da Anvisa](https://dados.anvisa.gov.br/dados/) e coloque em `documentos/`:
+**2.** Baixe os três arquivos do VigiMed no [diretório de dados abertos da Anvisa](https://dados.anvisa.gov.br/dados/) e coloque em `documentos/`. Eles não estão no repositório porque o de notificações passa do limite de 100 MB do GitHub.
 
 ```
 documentos/VigiMed_Notificacoes.csv
@@ -33,148 +139,73 @@ documentos/VigiMed_Reacoes.csv
 documentos/VigiMed_Medicamentos.csv
 ```
 
-Para ler de outra pasta, use `VIGIMED_DIR`, por exemplo `VIGIMED_DIR=documentos/atualizado python -m pipeline.gerar`.
-
-Os CSVs não estão no repositório: o de notificações passa de 100 MB, o limite do GitHub.
-
-**2. Gerar os dados do site** (leva alguns minutos):
+**3.** Gere e teste (alguns minutos):
 
 ```bash
 python -m pipeline.gerar
-```
-
-Os arquivos saem em `site/data/`.
-
-**3. Testes** (conferem as fórmulas, a leitura dos CSVs e os JSON recém-gerados):
-
-```bash
 python -m pytest
 ```
 
-**4. Abrir o site.** Ele lê os JSON por `fetch`, então precisa de um servidor local:
+Para ler de outra pasta, use `VIGIMED_DIR=caminho/da/pasta` antes dos dois comandos.
 
-```bash
-cd site
-python -m http.server 8000
-```
+O pipeline para **sem tocar nos dados publicados** se a leitura não bater com o número de linhas dos arquivos, se as exclusões não fecharem com o total ou se um sinal conhecido deixar de aparecer.
 
-Depois abra http://localhost:8000.
+</details>
 
-## Estrutura
+<details>
+<summary><b>Estrutura do projeto</b></summary>
+
+<br />
 
 ```
 pipeline/
-  medidas.py       PRR, ROR, qui-quadrado e IC bayesiano: as fórmulas, isoladas
-  agrupamento.py   princípio ativo registrado -> grupo, sais e termos MedDRA equivalentes
   dados.py         leitura dos CSVs do VigiMed
+  agrupamento.py   nomes e princípios -> fármaco; correções de codificação
+  medidas.py       PRR, ROR, qui-quadrado e IC: as fórmulas, isoladas
   gerar.py         monta os JSON do site (ponto de entrada)
-tests/             testes das fórmulas e dos agrupamentos
 site/              front estático (HTML, CSS e JS, sem build)
+tests/             fórmulas, leitura, agrupamento e JSON gerados
+docs/              método completo e imagens
+evidencias/        comparação com o painel da Anvisa: respostas e scripts
 logo/              marca em SVG, PNG, PDF e ícones
 ```
 
-## Método
+</details>
 
-### Universo
+## Dá para confiar?
 
-Notificações únicas que têm ao menos um medicamento **suspeito** e uma reação. O papel de cada medicamento vem do `VigiMed_Medicamentos.csv`, uma linha por medicamento. Entra só o papel "Suspeito", o mesmo critério do painel de Farmacovigilância da Anvisa. Interação, concomitantes e medicamentos não administrados ficam de fora. Das 378.201 notificações do arquivo, ficam de fora 13.225 sem medicamento suspeito, 840 com suspeito sem nome nem princípio ativo e 316 sem reação registrada [6].
+A resposta não deve depender da palavra do autor. O que foi conferido:
 
-Os CSVs são lidos sem tratar aspas como delimitador (`csv.QUOTE_NONE`): nesta exportação as aspas fazem parte do texto, e lê-las como delimitador funde centenas de linhas de Medicamentos num registro só. Um teste confere que cada arquivo dá um registro por linha física.
+- **Encontra o que já se sabe.** Nove associações conhecidas, como varfarina e hemorragia ou clozapina e neutropenia, aparecem com concordância 3/3.
+- **Bate com o arquivo original.** As contagens dos fármacos foram refeitas a partir dos CSVs crus. As diferenças vêm das correções de codificação, todas publicadas.
+- **As correções são públicas.** Algumas marcas estão codificadas com outro fármaco no VigiMed (Tridil, que é nitroglicerina, aparece também como trifluoperazina). São 132 correções em 4.731 notificações (1,3%), listadas uma a uma na página Método do site.
+- **Foi comparado com o painel da Anvisa.** Em 21/12/2026, 2.887 de 3.605 princípios ativos tinham número idêntico e 3.054 ficavam a até 1%. Pedidos, respostas e scripts estão em [`evidencias/`](evidencias/).
 
-### Agrupamentos
+<details>
+<summary><b>Por que alguns números diferem do painel da Anvisa?</b></summary>
 
-**Medicamentos por princípio ativo.** A unidade de análise é o princípio ativo. Cada linha de medicamento suspeito entra num grupo por uma destas regras, todas em `pipeline/agrupamento.py`:
+<br />
 
-| Regra | O que faz | Exemplo |
-|---|---|---|
-| Princípio ativo registrado | usa o princípio que o VigiMed codificou naquela linha (WHODrug, 99,5% das linhas suspeitas), ignorando maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e língua | Vancomycin e Cloridrato de vancomicina → Vancomicina |
-| Correção pela bula | marca codificada com outro fármaco no VigiMed; a lista completa está na página Método | Dotarem e Clariscan (registrados como gadobenato) → Gadoterato de meglumina; Noripurum EV (registrado como polimaltose) → Sacarato de óxido férrico |
-| Sem princípio registrado | nome inequívoco da lista revisada; senão o nome fica como veio | Wegovy → Semaglutida |
+- **O painel conta casos, o Rastro conta notificações.** O painel junta notificações com a mesma identificação mundial. Esse campo não vem no arquivo aberto. No infliximabe, 13.166 notificações viram 12.233 casos.
+- **O Rastro agrupa.** No painel, "Ribociclibe" e "Succinato de ribociclibe" são itens separados. Aqui são um só.
+- **O Rastro corrige codificação.** O painel mostra o dado como foi registrado.
 
-Como o grupo vem da linha, um mesmo nome comercial usado para fármacos diferentes não é forçado num grupo só (Taxilan aparece como paclitaxel e como perazina). Ésteres **não** são removidos, porque mudam a formulação: dipropionato de betametasona, acetato de betametasona e betametasona são grupos diferentes. Fosfato, succinato e outros só são unidos ao fármaco base quando estão na lista revisada `UNIR` (succinato de ribociclibe = ribociclibe; fosfato de clindamicina = clindamicina). Formulações lipossomais de doxorrubicina e anfotericina B ficam em grupos próprios. Quando o sal é o próprio fármaco (cloreto de sódio, carbonato de lítio, sulfato de magnésio), ele não é removido.
+A comparação completa está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).
 
-**Termos MedDRA (agrupamento analítico).** Termos que só diferem no nome do local (dor no local de aplicação, de injeção ou de vacinação) são somados como "no local de administração", para triagem de reações locais. Os PTs originais e a contagem de cada um ficam visíveis no relatório. Infusão, punção e incisão ficam separados.
+</details>
 
-O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram agrupados, quantas notificações cada um tem e por qual regra entrou.
+## Limites
 
-### Medidas e critérios de sinal
+- **Não mede risco.** Não se sabe quantas pessoas usaram cada medicamento, então os números não servem para calcular taxas nem para comparar qual é mais seguro.
+- **Notificação tem viés.** Muita reação nunca é notificada, e medicamentos novos ou na mídia são mais notificados.
+- **Pode haver caso repetido.** Sem a identificação mundial, não dá para juntar com segurança duas notificações do mesmo caso, e isso pode inflar alguns sinais.
+- **"Suspeito" é a opinião de quem notificou**, não uma confirmação.
+- **Ainda pode haver erro de codificação** na origem que não foi identificado.
 
-| Medida | Fórmula | Sinal quando |
-|---|---|---|
-| PRR | [a/(a+b)] ÷ [c/(c+d)] | PRR ≥ 2, χ² de Yates ≥ 4 e a ≥ 3 (Evans) [1] |
-| ROR | (a·d) ÷ (b·c), IC 95% log-normal | limite inferior > 1 [2, 3] |
-| IC | log₂[(a+0,5) ÷ (E+0,5)], E = (a+b)(a+c)/N | IC025 > 0, aproximação analítica [4, 5] |
+## Autor
 
-Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com c = 0 (o evento só aparece com aquele medicamento) ficam de fora, porque PRR e ROR não têm valor definido; na base atual são 109.
+Feito por **Jakson Barros Bonfim** · [LinkedIn](https://www.linkedin.com/in/jaksonb/) · [GitHub](https://github.com/jboonfim)
 
-O consenso (0 a 3) é o número de métodos que apontam sinal. "Concordância 3/3" significa que os três métodos apontam sinal. Continua sendo hipótese, não confirmação clínica.
+Achou um número estranho? Conte qual fármaco e qual evento. Erro apontado é erro corrigido.
 
-### Validação
-
-Antes de confiar no método, testamos sinais já conhecidos na literatura e em bula:
-
-| Medicamento | Evento | Casos | Métodos |
-|---|---|---|---|
-| Semaglutida | Pancreatite | 72 | 3/3 |
-| Liraglutida | Pancreatite | 33 | 3/3 |
-| Liraglutida | Colelitíase | 21 | 3/3 |
-| Semaglutida | Náusea | 579 | 3/3 |
-| Isotretinoína | Olho seco | 9 | 3/3 |
-| Clozapina | Neutropenia | 8 | 3/3 |
-| Varfarina | Hemorragia | 158 | 3/3 |
-| Metformina | Diarreia | 124 | 3/3 |
-| Dipirona | Agranulocitose | 14 | 3/3 |
-
-Os nove fecham com 3/3. `tests/test_saida.py` confere que continuam aparecendo a cada geração.
-
-### Conferência com o painel da Anvisa
-
-Em 21/12/2026 comparamos os arquivos abertos de 16/12/2026 com o [painel de Farmacovigilância da Anvisa](https://www.gov.br/anvisa/pt-br/acessoainformacao/dadosabertos/informacoes-analiticas/notificacoes-de-farmacovigilancia), pela API pública de leitura do Power BI. Pedidos, respostas e scripts estão em `evidencias/painel-anvisa-2026-12-21/`.
-
-| | |
-|---|---|
-| Card de total do painel | 362.444 |
-| Rastro | 363.820 (0,4% a mais) |
-| Princípios ativos em comum (painel × arquivo de medicamentos) | 3.605 |
-| Com número idêntico | 2.887 (80%) |
-| Com diferença de até 1% | 3.054 (85%) |
-
-Para dez princípios, a maioria entre os de maior diferença, cruzamos os IDs das notificações um a um:
-
-| Princípio | IDs no arquivo de medicamentos | Sem linha no arquivo de notificações | IDs no painel | IDs mundiais distintos | Card do painel |
-|---|---|---|---|---|---|
-| Infliximabe | 13.224 | 62 | 13.166 | 12.233 | 12.233 |
-| Dipirona | 5.682 | 12 | 5.671 | 5.665 | 5.665 |
-| Golimumabe | 4.435 | 36 | 4.400 | 4.265 | 4.265 |
-| Secuquinumabe | 2.230 | 295 | 1.936 | 1.913 | 1.913 |
-| Succinato de ribociclibe | 2.104 | 332 | 1.776 | 1.725 | 1.725 |
-
-Nos dez, a diferença tem duas causas:
-
-1. **Casos repetidos.** O card é igual ao número de identificações mundiais distintas. Notificações diferentes do mesmo caso contam uma vez no painel. O arquivo aberto não traz esse campo, então o Rastro conta notificações.
-2. **Notificações sem registro principal.** Todos os IDs que só existem no arquivo de medicamentos não têm linha no arquivo de notificações. O Rastro também os exclui.
-
-Fora isso, as notificações são as mesmas: só 19 IDs aparecem no painel e não no arquivo, somando os dez princípios. Nos demais princípios comparamos apenas as contagens.
-
-## Limitações
-
-- Notificação espontânea tem subnotificação e viés: medicamentos novos ou em evidência na mídia são mais notificados.
-- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (no Infliximabe, 13.166 notificações no painel correspondem a 12.233 casos). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%).
-- Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um [6].
-- O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
-- O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
-- Fora o local de administração, termos MedDRA parecidos continuam separados.
-- Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 338 notificações sem termo nessa tabela, 22 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
-
-## Referências
-
-1. EVANS, S. J. W.; WALLER, P. C.; DAVIS, S. Use of proportional reporting ratios (PRRs) for signal generation from spontaneous adverse drug reaction reports. **Pharmacoepidemiology and Drug Safety**, v. 10, n. 6, p. 483-486, 2001. DOI: https://doi.org/10.1002/pds.677.
-2. ROTHMAN, K. J.; LANES, S.; SACKS, S. T. The reporting odds ratio and its advantages over the proportional reporting ratio. **Pharmacoepidemiology and Drug Safety**, v. 13, n. 8, p. 519-523, 2004. DOI: https://doi.org/10.1002/pds.1001.
-3. VAN PUIJENBROEK, E. P. *et al.* A comparison of measures of disproportionality for signal detection in spontaneous reporting systems for adverse drug reactions. **Pharmacoepidemiology and Drug Safety**, v. 11, n. 1, p. 3-10, 2002. DOI: https://doi.org/10.1002/pds.668.
-4. BATE, A. *et al.* A Bayesian neural network method for adverse drug reaction signal generation. **European Journal of Clinical Pharmacology**, v. 54, n. 4, p. 315-321, 1998. DOI: https://doi.org/10.1007/s002280050466.
-5. NORÉN, G. N.; HOPSTADIUS, J.; BATE, A. Shrinkage observed-to-expected ratios for robust and transparent large-scale pattern discovery. **Statistical Methods in Medical Research**, v. 22, n. 1, p. 57-69, 2013. DOI: https://doi.org/10.1177/0962280211403604.
-6. AGÊNCIA NACIONAL DE VIGILÂNCIA SANITÁRIA (Brasil). **Dados abertos: notificações em farmacovigilância**: documentação e dicionário de dados. Versão 1.00. Brasília: Anvisa, set. 2021. Disponível no Portal Brasileiro de Dados Abertos, junto aos arquivos do VigiMed.
-
-## Licença
-
-A definir.
+<sub>Projeto independente, sem vínculo com a Anvisa. Dados: VigiMed, Portal Brasileiro de Dados Abertos. Licença do código: a definir.</sub>
