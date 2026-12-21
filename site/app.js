@@ -125,14 +125,14 @@ function visaoGeral() {
   return `
   <div class="hero">
     <p class="dominios">Farmacovigilância<i>×</i>Estatística<i>×</i>Dados abertos</p>
-    <h1>Existe sinal de segurança para este medicamento?</h1>
-    <p class="lead">Cruzamos cada medicamento com cada evento adverso em todas as notificações do VigiMed e medimos o que aparece mais do que o esperado, com três métodos usados por agências reguladoras.${cit(1, 2, 4)}</p>
+    <h1>O que o VigiMed revela sobre cada fármaco</h1>
+    <p class="lead">Cruzamos cada fármaco com cada evento adverso em todas as notificações do VigiMed e medimos o que aparece mais do que o esperado, com três métodos usados por agências reguladoras.${cit(1, 2, 4)}</p>
     ${busca()}
     <div class="atalhos">${exemplos.map(x => { const it = d.drugs.find(y => y.drug === x || y.nomes?.includes(x)); return it ? `<a class="chip" href="#/m/${it.slug}">${x}</a>` : ''; }).join('')}</div>
     ${heroPlot(d.top_sinais.slice(0, 8))}
     <div class="leitura">
       <div><b data-contar="${d.N}">0</b><span>notificações analisadas</span></div>
-      <div><b data-contar="${d.drugs.length}">0</b><span>medicamentos com dados suficientes</span></div>
+      <div><b data-contar="${d.drugs.length}">0</b><span>fármacos com dados suficientes</span></div>
       <div><b data-contar="${d.n_sinais}">0</b><span>pares com sinal (Evans)</span></div>
       <div class="alerta"><b data-contar="${d.n_fortes}">0</b><span>com concordância 3/3</span></div>
     </div>
@@ -249,7 +249,7 @@ function forest(linhas, { link = false, ordenavel = false } = {}) {
 // ---------- busca (tela) ----------
 function telaBusca() {
   const top = IDX.drugs.slice(0, 30);
-  return `<span class="idx">Buscar</span><h1>Qual medicamento?</h1>
+  return `<span class="idx">Buscar</span><h1>Qual fármaco?</h1>
     <p class="lead">Digite o nome comercial ou genérico como aparece nas notificações. A busca tolera erros de digitação.</p>
     ${busca()}
     <section><span class="idx">Mais notificados</span>
@@ -275,20 +275,20 @@ function conciliacao(d) {
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
     <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
-      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O número do painel pode ficar abaixo: em consultas ao painel, vimos casos com mais de uma notificação e o mesmo ID mundial contados uma vez, e esse ID não vem no arquivo aberto. O painel também é atualizado em outra data.</p>
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O número do painel pode ficar abaixo porque ele conta uma vez os casos com mais de uma notificação e o mesmo ID mundial, e esse ID não vem no arquivo aberto.</p>
   </section>`;
 }
 
 // ---------- medicamento ----------
 async function telaMedicamento(slug) {
   let d;
-  try { d = await medicamento(slug); } catch { return `<a class="voltar" href="#/buscar">Buscar outro medicamento</a><div class="vazio">Não encontramos dados para este medicamento. Volte e escolha um nome da lista de sugestões.</div>`; }
+  try { d = await medicamento(slug); } catch { return `<a class="voltar" href="#/buscar">Buscar outro fármaco</a><div class="vazio">Não encontramos dados para este fármaco. Volte e escolha um nome da lista de sugestões.</div>`; }
   estado.d = d; estado.limite = 40; estado.soc = ''; estado.q = '';
   const ev = d.eventos, sinais = ev.filter(e => e.sinal), fortes = ev.filter(e => e.consenso === 3 && !RUIDO.test(e.soc));
   const top = fortes.slice().sort((a, b) => b.ic025 - a.ic025).slice(0, 3);
   const p = d.perfil;
   return `
-  <a class="voltar" href="#/buscar">Buscar outro medicamento</a>
+  <a class="voltar" href="#/buscar">Buscar outro fármaco</a>
   <div class="cab-med">
     <div>
       <h1>${esc(d.drug)}</h1>
@@ -304,7 +304,7 @@ async function telaMedicamento(slug) {
     </div>
   </div>
   <div class="kpis">
-    <div><b data-contar="${d.n_drug}">0</b><span>notificações citam o medicamento</span></div>
+    <div><b data-contar="${d.n_drug}">0</b><span>notificações citam o fármaco</span></div>
     <div><b data-contar="${ev.length}">0</b><span>tipos de evento analisados</span></div>
     <div class="alerta"><b data-contar="${fortes.length}">0</b><span>com concordância 3/3</span></div>
     <div><b>${pct(p.grave, d.n_drug)}</b><span>notificações graves</span></div>
@@ -343,10 +343,10 @@ function pintarAba() {
       <button class="btn sec" id="csv">Exportar CSV</button>
     </div>
     <div class="como-ler">
-      <div><span class="leg-ponto"></span><p><b>PRR</b>Quantas vezes o evento aparece mais em ${esc(estado.d.drug)} do que nos outros medicamentos. 10 = dez vezes mais.</p></div>
+      <div><span class="leg-ponto"></span><p><b>PRR</b>Quantas vezes o evento aparece mais em ${esc(estado.d.drug)} do que nos outros fármacos. 10 = dez vezes mais.</p></div>
       <div><span class="leg-ic"></span><p><b>Margem de incerteza</b>Intervalo de 95%. Quanto menos casos, mais larga.</p></div>
       <div><span class="leg-um"></span><p><b>Linha do 1</b>À direita dela, o evento é mais frequente que o esperado.</p></div>
-      <div><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><p><b>Métodos</b>Quantos dos três métodos estatísticos confirmam o sinal.</p></div>
+      <div><span class="consenso"><i class="s"></i><i class="s"></i><i class="s"></i></span><p><b>Métodos</b>Quantos dos três métodos estatísticos indicam desproporção.</p></div>
       <p class="leg-nota" id="leg-nota"></p>
     </div>
     <div class="painel" id="lista"></div>`;
@@ -399,9 +399,9 @@ function perfilHtml() {
     <div class="painel"><h3>Quem notificou</h3><div class="g"><canvas id="p-notif"></canvas></div></div>
     <div class="painel"><h3>Estado</h3><div class="g"><canvas id="p-uf"></canvas></div></div>
     <div class="painel"><h3>Tipo de entrada no VigiMed</h3><div class="g"><canvas id="p-entrada"></canvas></div></div>
-    <div class="painel"><h3>Medicamentos citados junto</h3>
+    <div class="painel"><h3>Fármacos citados junto</h3>
       ${co.length ? `<table class="metr">${co.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${fmt(v)}</td></tr>`).join('')}</table>` : '<p class="mudo">Nenhum.</p>'}
-      <p class="mudo" style="margin-top:10px">Co-notificação alta pode confundir o sinal: o evento pode ser do outro medicamento.</p></div>
+      <p class="mudo" style="margin-top:10px">Co-notificação alta pode confundir o sinal: o evento pode ser do outro fármaco.</p></div>
   </div>`;
 }
 
@@ -430,7 +430,7 @@ function calculos(a, b, c, d, e, N) {
   const linha = (rot, conta, res) => `<div class="passo"><span>${rot}</span><code>${conta}</code><b>${res}</b></div>`;
   return `
   <details class="calc"><summary><span>Evans: PRR ≥ 2, χ² ≥ 4 e 3+ casos${cit(1)}</span>${ok(e.evans)}</summary>
-    ${linha('Proporção com o medicamento', `a / (a + b) = ${fmt(a)} / ${fmt(a + b)}`, n2(pA * 100, 3) + '%')}
+    ${linha('Proporção com o fármaco', `a / (a + b) = ${fmt(a)} / ${fmt(a + b)}`, n2(pA * 100, 3) + '%')}
     ${linha('Proporção no resto da base', `c / (c + d) = ${fmt(c)} / ${fmt(c + d)}`, n2(pC * 100, 3) + '%')}
     ${linha('PRR', `${n2(pA * 100, 3)}% ÷ ${n2(pC * 100, 3)}%`, n2(prr))}
     ${linha('χ² com correção de Yates', `N (|ad − bc| − N/2)² ÷ [(a+b)(c+d)(a+c)(b+d)]`, n2(yates, 1))}
@@ -477,7 +477,7 @@ function abrirRelatorio(pt) {
     <div class="rel-sec"><h3>Tabela 2×2${cit(3)}</h3>
       <div class="tab2">
         <div class="c"><small>${esc(d.drug)} com o evento</small><b>${fmt(a)}</b></div><div><small>${esc(d.drug)} com outros eventos</small><b>${fmt(b)}</b></div>
-        <div><small>Outros medicamentos com o evento</small><b>${fmt(c)}</b></div><div><small>Outros medicamentos, outros eventos</small><b>${fmt(dd)}</b></div>
+        <div><small>Outros fármacos com o evento</small><b>${fmt(c)}</b></div><div><small>Outros fármacos, outros eventos</small><b>${fmt(dd)}</b></div>
       </div></div>
 
     <div class="rel-sec"><h3>Medidas de desproporcionalidade</h3>
@@ -502,7 +502,7 @@ function abrirRelatorio(pt) {
     <div class="rel-sec"><h3>Avaliação</h3><p>${avaliacao}</p></div>
 
     <div class="rel-sec"><h3>Próximos passos sugeridos</h3>
-      <p>Revisar os casos individuais (tempo até o início, retirada e reintrodução), conferir se o evento já consta em bula, buscar o mesmo par no VigiBase e na literatura, e checar os medicamentos citados junto como possíveis fatores de confusão.</p>
+      <p>Revisar os casos individuais (tempo até o início, retirada e reintrodução), conferir se o evento já consta em bula, buscar o mesmo par no VigiBase e na literatura, e checar os fármacos citados junto como possíveis fatores de confusão.</p>
       <p class="mudo">Notificação espontânea tem subnotificação e viés de notificação. Este sinal é uma hipótese a investigar, não prova de causalidade.</p></div>
 
     <div class="acoes"><button class="btn" onclick="print()">Imprimir ou salvar PDF</button><button class="btn sec" data-fechar>Fechar</button></div>`;
@@ -518,7 +518,7 @@ function abrirRelatorio(pt) {
       o.plugins.tooltip.callbacks.label = c => `${c.dataset.label}: ${fmt(c.raw)}`;
       const g = new Chart($('#r-anos'), { data: { labels: rotAnos(anos.map(x => x[0])), datasets: [
         { type: 'bar', label: 'Casos do evento', data: anos.map(x => x[1]), backgroundColor: AMBAR, borderRadius: 3, yAxisID: 'y' },
-        { type: 'line', label: 'Notificações do medicamento', data: anos.map(x => d.perfil.anos[x[0]] || 0), borderColor: CINZA, borderWidth: 1.5, pointRadius: 2, tension: .25, yAxisID: 'y2' },
+        { type: 'line', label: 'Notificações do fármaco', data: anos.map(x => d.perfil.anos[x[0]] || 0), borderColor: CINZA, borderWidth: 1.5, pointRadius: 2, tension: .25, yAxisID: 'y2' },
       ] }, options: o });
       gaveta._chart = g;
     }, semMov ? 0 : 250);
@@ -539,14 +539,14 @@ function telaValidacao() {
   return `<span class="idx">Validação</span><h1>O método encontra o que já se sabe?</h1>
     <p class="lead">Antes de confiar no método, testamos se ele encontra associações já estabelecidas na literatura e nas bulas. ${achou} de ${v.length} têm concordância dos três métodos.</p>
     <section class="painel" style="margin-top:28px;overflow-x:auto">
-      <table class="val"><thead><tr><th>Medicamento</th><th>Evento esperado</th><th>Referência</th><th class="n">Casos</th><th class="n">PRR</th><th class="n">IC025</th><th>Métodos</th></tr></thead>
+      <table class="val"><thead><tr><th>Fármaco</th><th>Evento esperado</th><th>Referência</th><th class="n">Casos</th><th class="n">PRR</th><th class="n">IC025</th><th>Métodos</th></tr></thead>
       <tbody>${v.map(x => `<tr>
         <td>${x.slug ? `<a href="#/m/${x.slug}">${esc(x.drug)}</a>` : esc(x.drug)}</td><td>${esc(x.pt)}</td><td class="mudo">${esc(x.ref)}</td>
         <td class="n">${fmt(x.n)}</td><td class="n">${x.prr ?? '—'}</td><td class="n">${x.ic025 ?? '—'}</td>
         <td><span class="consenso">${[0, 1, 2].map(k => `<i class="${k < x.consenso ? 's' : ''}"></i>`).join('')}</span></td></tr>`).join('')}</tbody></table>
     </section>
     <section class="metodo">
-      <h2>Conferido todo mês</h2>
+      <h2>Conferido a cada geração dos dados</h2>
       <p>Esta tabela é recalculada sempre que os dados são gerados de novo. Um teste automatizado do projeto confere que estes sinais continuam aparecendo, mas ele é executado à mão, não a cada publicação.</p>
     </section>`;
 }
@@ -594,7 +594,7 @@ function telaMetodo() {
     <div class="metodo">
       <section id="dados"><span class="idx">01 / Dados</span><h2>Os dados</h2>
         <p>Usamos as ${fmt(IDX.N)} notificações do VigiMed, o sistema de notificação de eventos adversos da Anvisa, publicadas no Portal Brasileiro de Dados Abertos. Entram as notificações que têm ao menos um medicamento suspeito e uma reação.${cit(6)} Medicamentos concomitantes e não administrados não entram. Das ${fmt(IDX.exclusoes.total_arquivo)} notificações do arquivo, ficam de fora ${fmt(IDX.exclusoes.sem_suspeito)} sem medicamento suspeito, ${fmt(IDX.exclusoes.suspeito_sem_identificacao)} com suspeito sem nome nem princípio ativo e ${fmt(IDX.exclusoes.sem_reacao)} sem reação registrada. Cada reação é um termo preferido (PT) do MedDRA, o dicionário médico padrão da área. Os termos de local de aplicação, injeção e vacinação são somados num grupo analítico, e três termos sem correspondência no dicionário entram como vieram.</p>
-        <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Vancomycin e vancomicina). Cada linha de medicamento entra no grupo por uma destas regras, mostradas na página de cada medicamento:</p>
+        <p><b>Medicamentos por princípio ativo.</b> O mesmo fármaco aparece com vários nomes (Ozempic e semaglutida, Marevan e varfarina, Vancomycin e vancomicina). Cada linha de medicamento entra no grupo por uma destas regras, mostradas na página de cada fármaco:</p>
         <ul class="lista">
           <li><b>Princípio ativo registrado:</b> o princípio que o próprio VigiMed codificou naquela linha (WHODrug), presente em 99,5% das linhas de medicamento suspeito. Ignoramos maiúsculas, acentos, sais, hidratos, sufixos de biossimilar e a língua (vancomycin = vancomicina). Ésteres ficam separados, porque mudam a formulação. Um nome comercial usado para dois fármacos vai para cada um conforme a linha.</li>
           <li><b>Correção pela bula:</b> poucos produtos com codificação comprovadamente errada no VigiMed, como Dotarem e Clariscan (ácido gadotérico, registrados como gadobenato).</li>
@@ -603,17 +603,17 @@ function telaMetodo() {
         <p><b>Local de administração (agrupamento analítico).</b> Termos que só mudam o nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo grupo do MedDRA e foram somados como "no local de administração", para triagem de reações locais. Os termos originais continuam visíveis em cada relatório. Infusão, punção e incisão ficam separados.</p></section>
 
       <section id="tabela"><span class="idx">02 / Tabela 2×2</span><h2>A tabela 2×2</h2>
-        <p>Para cada par medicamento × evento, contamos as notificações em quatro grupos.${cit(3)}</p>
+        <p>Para cada par fármaco × evento, contamos as notificações em quatro grupos.${cit(3)}</p>
         <table class="t22"><thead><tr><th></th><th>Com o evento</th><th>Sem o evento</th></tr></thead>
-          <tbody><tr><th>Com o medicamento</th><td class="c"><b>a</b></td><td><b>b</b></td></tr>
-          <tr><th>Sem o medicamento</th><td><b>c</b></td><td><b>d</b></td></tr></tbody></table>
-        <p>Se o medicamento não tivesse relação com o evento, a proporção a / (a + b) seria parecida com c / (c + d). As três medidas abaixo são formas diferentes de medir o quanto ela foge disso.</p></section>
+          <tbody><tr><th>Com o fármaco</th><td class="c"><b>a</b></td><td><b>b</b></td></tr>
+          <tr><th>Sem o fármaco</th><td><b>c</b></td><td><b>d</b></td></tr></tbody></table>
+        <p>Se o fármaco não tivesse relação com o evento, a proporção a / (a + b) seria parecida com c / (c + d). As três medidas abaixo são formas diferentes de medir o quanto ela foge disso.</p></section>
 
       <section id="medidas"><span class="idx">03 / Medidas</span><h2>As três medidas</h2>
         <div class="medidas">
           <article><h3>PRR</h3><p class="nome">Razão de notificação proporcional</p>
             <div class="formula">PRR = [a / (a + b)] ÷ [c / (c + d)]</div>
-            <p>Quantas vezes o evento é mais frequente nas notificações do medicamento do que no resto da base.</p>
+            <p>Quantas vezes o evento é mais frequente nas notificações do fármaco do que no resto da base.</p>
             <p class="crit"><b>Sinal:</b> PRR ≥ 2, χ² ≥ 4 e 3 casos ou mais (critério de Evans).${cit(1)}</p></article>
           <article><h3>ROR</h3><p class="nome">Razão de chances de notificação</p>
             <div class="formula">ROR = (a × d) ÷ (b × c)<br>IC 95% = exp(ln ROR ± 1,96 × √(1/a + 1/b + 1/c + 1/d))</div>
@@ -642,7 +642,7 @@ function telaMetodo() {
           <li>Fora o local de administração, termos parecidos do MedDRA continuam separados. Por exemplo, neutropenia e agranulocitose.</li>
           <li>O agrupamento confia na codificação do VigiMed. Erros de codificação que não conhecemos continuam nos dados.</li>
           <li>Em consultas ao painel da Anvisa, encontramos casos com mais de uma notificação e o mesmo ID mundial contados uma vez. Esse ID não vem no arquivo aberto, então o Rastro conta notificações e pode ficar acima do painel, como no Infliximabe. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
-          <li>Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
+          <li>Os números não servem para calcular taxas nem comparar a segurança de fármacos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>
         </ul></section>
 
