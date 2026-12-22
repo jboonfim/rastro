@@ -157,8 +157,8 @@ function visaoGeral() {
       <div class="painel"><h3>Estado</h3><div class="g"><canvas id="g-uf"></canvas></div></div>
       <div class="painel"><h3>Tipo de entrada no VigiMed</h3><div class="g"><canvas id="g-entrada"></canvas></div></div>
     </div>
-    <p class="mudo" style="margin-top:14px">Uma notificação pode ter mais de um notificador e mais de uma classe de órgão. Por isso, as barras desses dois gráficos somam mais que o total.</p>
-    <p class="mudo" style="margin-top:14px">Notificações incluídas no VigiMed até ${dataBR(d.cobertura.inclusao_ate)} · gerado em ${dataBR(d.gerado)} · ${pct(d.grave, d.N)} das notificações têm ao menos um evento grave e ${fmt(d.fatal)} relatam óbito.</p>
+    <p class="mudo" style="margin-top:14px;max-width:none;text-align:center">Uma notificação pode ter mais de um notificador e mais de uma classe de órgão. Por isso, as barras desses dois gráficos somam mais que o total.</p>
+    <p class="mudo" style="margin-top:14px;max-width:none;text-align:center">Notificações incluídas no VigiMed até ${dataBR(d.cobertura.inclusao_ate)} · gerado em ${dataBR(d.gerado)} · ${pct(d.grave, d.N)} das notificações têm ao menos um evento grave e ${fmt(d.fatal)} relatam óbito.</p>
   </section>`;
 }
 
