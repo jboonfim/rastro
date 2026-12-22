@@ -96,7 +96,9 @@ flowchart LR
     H --> I["Site estático<br/>1 JSON por fármaco"]
 ```
 
-**Um exemplo real: semaglutida e pancreatite.**
+<div align="center">
+
+**Um exemplo real: semaglutida e pancreatite**
 
 | | Com pancreatite | Sem pancreatite |
 |---|---:|---:|
@@ -104,6 +106,8 @@ flowchart LR
 | **Outros fármacos** | 418 | 360.786 |
 
 Se não houvesse relação, seriam esperados cerca de 3,5 casos. Foram 72.
+
+</div>
 
 | Medida | Pergunta que responde | Vira sinal quando | Neste par |
 |---|---|---|---:|
@@ -140,8 +144,12 @@ As limitações completas estão em [docs/METODO.md](docs/METODO.md#limitações
 - **Medicamentos:** codificados pela Anvisa com o WHODrug, do Uppsala Monitoring Centre.
 - **Código:** [licença MIT](LICENSE). Ela vale para o código do projeto e não cobre os dados nem as terminologias. Para gerar os dados do zero, veja [Reproduzir](docs/METODO.md#reproduzir).
 
+<div align="center">
+
 ## Autor
 
 Feito por **Jakson Barros Bonfim** · [LinkedIn](https://www.linkedin.com/in/jaksonb/) · [GitHub](https://github.com/jboonfim)
 
 <sub>Projeto independente e gratuito, sem vínculo com a Anvisa, o ICH ou o Uppsala Monitoring Centre.</sub>
+
+</div>
