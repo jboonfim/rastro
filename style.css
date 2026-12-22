@@ -300,9 +300,11 @@ section > .painel, #lista { border: 1px solid var(--line); }
   .pdf-topo b { font-weight: 600; }
   .pdf-topo span, .pdf-topo i { color: var(--muted); font-style: normal; }
   .pdf-topo i { margin-left: auto; }
-  .pdf-pe { display: block; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--dim); }
+  .pdf-pe { display: block; break-before: avoid; break-inside: avoid; margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--dim); }
   .gaveta .rel-tit { font-size: 1.9rem; margin-top: 6px; }
-  .rel-sec { break-inside: avoid; margin-top: 16px; }
+  .rel-sec { break-inside: avoid; margin-top: 12px; }
+  .rel-graf { height: 140px !important; }
+  .rel-graf canvas { height: 140px !important; width: auto !important; }
   .gaveta .rel-sec h3 { padding-bottom: 5px; }
   .rel-sec p { margin-top: 7px; }
   .gaveta .tab2 { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }

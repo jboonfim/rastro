@@ -502,9 +502,9 @@ function abrirRelatorio(pt) {
       ${calculos(a, b, c, dd, e, d.N)}</div>
 
     <div class="rel-sec"><h3>Gravidade</h3>
-      <p>${fmt(e.grave)} dos ${fmt(a)} casos (${pct(e.grave, a)}) foram classificados como graves${e.fatal ? ` e <b>${fmt(e.fatal)}</b> tiveram desfecho fatal` : ''}.${e.fatal ? ' O óbito foi relatado na notificação; isso não significa que o medicamento o causou.' : ''}</p></div>
+      <p>${fmt(e.grave)} dos ${fmt(a)} casos (${pct(e.grave, a)}) foram classificados como graves${e.fatal ? ` e <b>${fmt(e.fatal)}</b> ${e.fatal === 1 ? 'teve' : 'tiveram'} desfecho fatal` : ''}.${e.fatal ? ' O óbito foi relatado na notificação; isso não significa que o medicamento o causou.' : ''}</p></div>
 
-    ${anos.length > 1 ? `<div class="rel-sec"><h3>Casos por ano</h3><div style="height:200px"><canvas id="r-anos"></canvas></div>
+    ${anos.length > 1 ? `<div class="rel-sec"><h3>Casos por ano</h3><div class="rel-graf" style="height:200px"><canvas id="r-anos"></canvas></div>
       <p class="mudo">Barras: casos deste evento. Linha: todas as notificações de ${esc(d.drug)}. As duas linhas contam notificações, não uso: uma queda pode vir de menos uso ou de menos notificação.</p></div>` : ''}
 
     <div class="rel-sec"><h3>Avaliação</h3><p>${avaliacao}</p></div>
