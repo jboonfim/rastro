@@ -276,8 +276,8 @@ function conciliacao(d) {
       ${v.somadas && v.n_outras > 3 ? linha(`e mais ${fmt(v.n_outras - 3)}`, '', 'detalhe') : ''}
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
-    <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
-      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. ${v.somadas ? 'Para comparar com o painel, use a primeira linha: lá cada codificação aparece separada, e aqui elas são reunidas. ' : ''}O painel também conta uma vez só o caso com mais de uma notificação, por um ID mundial que não vem no arquivo aberto.</p>
+    <details class="conciliacao-nota"><summary>Por que o painel da Anvisa pode mostrar outro número</summary><p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. ${v.somadas ? 'Para comparar com o painel, use a primeira linha: lá cada codificação aparece separada, e aqui elas são reunidas. ' : ''}O painel também conta uma vez só o caso com mais de uma notificação, por um ID mundial que não vem no arquivo aberto.</p></details>
   </section>`;
 }
 
@@ -299,13 +299,13 @@ async function telaMedicamento(slug) {
         <tbody>${d.nomes.map(x => `<tr><td>${esc(x.nome)}</td><td class="n">${fmt(x.n)}</td><td class="mudo">${esc(x.via)}</td></tr>`).join('')}</tbody></table>
         <p class="mudo">Uma notificação que cita dois desses nomes conta uma vez para ${esc(d.drug)}, por isso a soma pode passar de ${fmt(d.n_drug)}. <a href="#/metodo">Como agrupamos</a>.</p>
       </details>` : ''}
-      <p class="resumo">${fortes.length
+      <div class="cab-texto"><p class="resumo">${fortes.length
         ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os de maior desproporção: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
         : `Em ${fmt(d.n_drug)} notificações, nenhum evento clínico tem concordância dos três métodos (fora erros de uso e de produto).${sinais.length ? ` ${sinais.length} passam no critério de Evans.` : ''}`}</p>
+      <p class="aviso-paciente"><b>Não interrompa nem altere seu tratamento com base nestes números.</b> As notificações não mostram a probabilidade de você ter uma reação, e óbito relatado não significa óbito causado pelo medicamento. Em caso de dúvida, converse com um profissional de saúde.</p></div>
       ${d.vigimed ? conciliacao(d) : ''}
     </div>
   </div>
-  <p class="aviso-paciente"><b>Não interrompa nem altere seu tratamento com base nestes números.</b> As notificações não mostram a probabilidade de você ter uma reação, e óbito relatado não significa óbito causado pelo medicamento. Em caso de dúvida, converse com um profissional de saúde.</p>
   <div class="kpis">
     <div><b data-contar="${d.n_drug}">0</b><span>notificações citam o fármaco</span></div>
     <div><b data-contar="${ev.length}">0</b><span>tipos de evento analisados</span></div>
@@ -471,6 +471,10 @@ function abrirRelatorio(pt) {
     : `Nenhum dos três métodos indica que o evento aparece com ${esc(d.drug)} mais do que o esperado nesta base${e.prr < 1 ? '. Ele aparece até menos do que o esperado (PRR abaixo de 1), o que também não prova proteção' : ''}.`;
   gaveta.innerHTML = `
     <button class="fechar" aria-label="Fechar relatório">×</button>
+    <header class="pdf-topo" hidden>
+      <svg width="16" height="16" viewBox="0 0 100 100" aria-hidden="true"><circle cx="13" cy="87" r="9" fill="#0F1B2A" opacity=".35"/><circle cx="36" cy="64" r="13" fill="#0F1B2A" opacity=".7"/><circle cx="69" cy="31" r="25" fill="#D92D3A"/></svg>
+      <b>Rastro</b><span>O que o VigiMed revela</span><i>Feito por Jakson B.</i>
+    </header>
     <p class="mudo">Relatório de sinal · notificações até ${dataBR(IDX.cobertura.inclusao_ate)}</p>
     <h2 class="rel-tit">${esc(d.drug)} e ${esc(e.pt.toLowerCase())}</h2>
     <p class="mudo">${esc(e.soc)}</p>
@@ -493,7 +497,7 @@ function abrirRelatorio(pt) {
       </table></div>
 
     <div class="rel-sec"><h3>Critérios</h3>
-      <p class="mudo">Clique em um critério para ver a conta com os números deste par.</p>
+      <p class="mudo so-tela">Clique em um critério para ver a conta com os números deste par.</p>
       ${calculos(a, b, c, dd, e, d.N)}</div>
 
     <div class="rel-sec"><h3>Gravidade</h3>
@@ -508,7 +512,8 @@ function abrirRelatorio(pt) {
       <p>Revisar os casos individuais (tempo até o início, retirada e reintrodução), conferir se o evento já consta em bula, buscar o mesmo par no VigiBase e na literatura, e checar os fármacos citados junto como possíveis fatores de confusão.</p>
       <p class="mudo">Notificação espontânea tem subnotificação e viés de notificação. Este sinal é uma hipótese a investigar, não prova de causalidade.</p></div>
 
-    <div class="acoes"><button class="btn" onclick="print()">Imprimir ou salvar PDF</button><button class="btn sec" data-fechar>Fechar</button></div>`;
+    <div class="acoes"><button class="btn" onclick="print()">Imprimir ou salvar PDF</button><button class="btn sec" data-fechar>Fechar</button></div>
+    <footer class="pdf-pe" hidden>jaksonb.dev/rastro · Dados abertos do VigiMed/Anvisa (CC BY). Reações: MedDRA®.</footer>`;
   veu.hidden = false;
   requestAnimationFrame(() => { veu.classList.add('on'); gaveta.classList.add('on'); gaveta.setAttribute('aria-hidden', 'false'); });
   gaveta.scrollTop = 0;

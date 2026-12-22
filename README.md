@@ -75,7 +75,7 @@ Os eventos com 3 casos ou mais, com filtro por concordância entre os métodos e
 
 ### Abre a conta de cada sinal
 
-Um clique abre o relatório com a tabela 2×2, as três medidas, cada critério calculado com os números do par, a gravidade e os casos por ano. Dá para imprimir ou salvar em PDF.
+Um clique abre o relatório com a tabela 2×2, as três medidas, cada critério calculado com os números do par, a gravidade e os casos por ano. Dá para salvar em PDF, em formato A4.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/relatorio-escuro.png">
@@ -123,7 +123,7 @@ Três de três: **concordância 3/3**. Os três métodos analisam os mesmos dado
 | **Painel da Anvisa** | 3.605 princípios ativos comparados, como registrados e antes dos agrupamentos: 90,57% com número idêntico, 97,84% com diferença de até 1% ou 2 notificações e divergência absoluta ponderada de 0,65% |
 | **Testes** | fórmulas, leitura, agrupamento e dados publicados têm testes automáticos |
 
-O Rastro conta notificações e reúne os nomes do mesmo fármaco. O painel da Anvisa conta casos únicos e lista cada princípio como foi registrado, por isso os totais podem diferir. A comparação está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).
+O Rastro conta notificações e reúne os nomes do mesmo fármaco. O painel da Anvisa conta casos únicos e lista cada princípio como foi registrado, por isso os totais podem diferir. Conferimos os 340 princípios com número diferente, notificação por notificação: em 326, a diferença vem inteiramente de casos com mais de uma notificação. A comparação completa está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).
 
 ## Como interpretar
 

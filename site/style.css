@@ -172,14 +172,14 @@ section > .painel, #lista { border: 1px solid var(--line); }
 .cab-med h1 { max-width: none; view-transition-name: titulo-med; }
 .resumo { font-size: clamp(1.1rem, 1.8vw, 1.3rem); line-height: 1.45; color: var(--muted); max-width: 46rem; margin-top: 22px; }
 .resumo b { color: var(--text); font-weight: 500; }
-.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 48px; border-top: 1px solid var(--line-2); }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 36px; border-top: 1px solid var(--line-2); }
 .kpis div { padding: 18px 18px 0 0; }
 .kpis div + div { padding-left: 18px; border-left: 1px solid var(--line); }
 .kpis b { display: block; font-weight: 500; font-size: clamp(1.5rem, 2.6vw, 2.2rem); letter-spacing: -.04em; line-height: 1.1; }
 .kpis span { font-family: var(--mono); font-size: .7rem; color: var(--dim); }
 .kpis .alerta b { color: var(--sinal); }
 
-.abas { display: flex; gap: 28px; margin-top: 64px; border-bottom: 1px solid var(--line); }
+.abas { display: flex; gap: 28px; margin-top: 40px; border-bottom: 1px solid var(--line); }
 .abas button { padding: 14px 0; font-family: var(--mono); font-size: .74rem; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); position: relative; }
 .abas button:hover, .abas button.on { color: var(--text); }
 .abas button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--cyan); view-transition-name: aba-linha; }
@@ -291,6 +291,24 @@ section > .painel, #lista { border: 1px solid var(--line); }
 }
 
 @media print {
+  @page { size: A4; margin: 12mm 15mm; }
+  :root, :root[data-theme] { color-scheme: light; --bg: #fff; --text: #0F1B2A; --muted: #3F4D5F; --dim: #66748A; --line: #E1E6EC; --line-2: #C3CBD5; --sinal: #D92D3A; --cyan: #1F5673; --ok: #177A4C; }
+  html { font-size: 10.5px; }
+  body { background: #fff; line-height: 1.45; }
+  .so-tela { display: none; }
+  .pdf-topo { display: flex; align-items: center; gap: 7px; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--line-2); font-size: 1rem; }
+  .pdf-topo b { font-weight: 600; }
+  .pdf-topo span, .pdf-topo i { color: var(--muted); font-style: normal; }
+  .pdf-topo i { margin-left: auto; }
+  .pdf-pe { display: block; margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--dim); }
+  .gaveta .rel-tit { font-size: 1.9rem; margin-top: 6px; }
+  .rel-sec { break-inside: avoid; margin-top: 16px; }
+  .gaveta .rel-sec h3 { padding-bottom: 5px; }
+  .rel-sec p { margin-top: 7px; }
+  .gaveta .tab2 { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+  .gaveta .tab2 > div { padding: 8px 10px; }
+  .gaveta .tab2 b { font-size: 1.3rem; }
+  .gaveta .metr td, .gaveta .calc summary { padding-top: 4px; padding-bottom: 4px; }
   body > *:not(.gaveta) { display: none !important; }
   .gaveta { position: static; transform: none; width: auto; visibility: visible; border: 0; padding: 0; }
   .gaveta .fechar, .acoes { display: none; }
@@ -405,7 +423,10 @@ section > .painel, #lista { border: 1px solid var(--line); }
 .rodape-autor a { margin-left: 16px; font-family: var(--mono); font-size: .74rem; color: var(--cyan); text-underline-offset: 3px; }
 .rodape-aviso { grid-column: 1 / -1; font-family: var(--mono); font-size: .7rem; }
 @media (max-width: 700px) { .rodape div { grid-template-columns: 1fr; } .rodape-autor { justify-self: start; } .rodape-autor a { margin: 0 12px 0 0; } .rodape-autor b { display: block; margin-bottom: 4px; } }
-.aviso-paciente { margin: 32px 0 28px; padding: 12px 18px; border-left: 3px solid var(--cyan); color: var(--muted); font-size: .95rem; line-height: 1.55; max-width: 60rem; }
+.aviso-paciente { margin: 24px 0 0; padding: 12px 18px; border-left: 3px solid var(--cyan); color: var(--muted); font-size: .95rem; line-height: 1.55; max-width: 60rem; }
 .aviso-paciente b { color: var(--text); font-weight: 500; }
 .conciliacao-conta .detalhe td { padding: 3px 0; border: 0; font-size: .82rem; color: var(--dim); }
 .conciliacao-conta .detalhe td:first-child { padding-left: 16px; }
+.conciliacao-nota summary { margin-top: 10px; font-size: .82rem; color: var(--dim); cursor: pointer; }
+.conciliacao-nota summary:hover { color: var(--text); }
+.conciliacao-nota p { margin-top: 8px; font-size: .88rem; line-height: 1.5; }
