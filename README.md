@@ -28,7 +28,7 @@ Detecção de sinais de segurança de medicamentos com os dados abertos da Anvis
 <a href="https://jaksonb.dev/rastro">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/inicio-escuro.png">
-  <img src="docs/img/inicio-claro.png" alt="Página inicial do Rastro, com a busca por medicamento e os sinais mais fortes" width="100%">
+  <img src="docs/img/inicio-claro.png" alt="Página inicial do Rastro, com a busca por medicamento e as maiores desproporções" width="100%">
 </picture>
 </a>
 
@@ -109,9 +109,9 @@ Se não houvesse relação, seriam esperados cerca de 3,5 casos. Foram 72.
 |---|---|---|---:|
 | **PRR** | O evento é proporcionalmente mais comum com este fármaco? | PRR ≥ 2, χ² ≥ 4 e 3 casos ou mais | 23,78 ✓ |
 | **ROR** | A chance do evento é maior com este fármaco? | limite inferior do IC 95% > 1 | 24,43 (≥ 18,97) ✓ |
-| **IC** | Continua alto mesmo descontando a incerteza de poucos casos? | IC025 > 0 | 4,17 (IC025 3,78) ✓ |
+| **IC** | O evento continua acima do esperado no limite inferior do modelo estatístico? | IC025 > 0 | 4,17 (IC025 3,78) ✓ |
 
-Três de três: **concordância 3/3**. As fórmulas, os critérios e as referências estão em [docs/METODO.md](docs/METODO.md).
+Três de três: **concordância 3/3**. Os três métodos analisam os mesmos dados, então não são três provas independentes. As fórmulas, os critérios e as referências estão em [docs/METODO.md](docs/METODO.md).
 
 ## Validação
 
@@ -120,7 +120,7 @@ Três de três: **concordância 3/3**. As fórmulas, os critérios e as referên
 | **Sinais conhecidos** | 9 de 9 associações já descritas em bula ou na literatura aparecem com concordância 3/3, como varfarina e hemorragia, e clozapina e neutropenia |
 | **Contagens** | refeitas de forma independente a partir dos arquivos originais da Anvisa, fármaco por fármaco |
 | **Codificação** | 132 correções de marcas registradas com outro fármaco, todas publicadas na página [Método](https://jaksonb.dev/rastro/#/metodo) |
-| **Painel da Anvisa** | 3.605 princípios ativos comparados com o painel oficial: 80% com número idêntico e 85% com diferença de até 1% |
+| **Painel da Anvisa** | 3.605 princípios ativos comparados, como registrados e antes dos agrupamentos: 90,57% com número idêntico, 97,84% com diferença de até 1% ou 2 notificações e divergência absoluta ponderada de 0,65% |
 | **Testes** | fórmulas, leitura, agrupamento e dados publicados têm testes automáticos |
 
 O Rastro conta notificações e reúne os nomes do mesmo fármaco. O painel da Anvisa conta casos únicos e lista cada princípio como foi registrado, por isso os totais podem diferir. A comparação está em [docs/METODO.md](docs/METODO.md#conferência-com-o-painel-da-anvisa).

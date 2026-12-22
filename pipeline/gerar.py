@@ -157,7 +157,7 @@ def main():
     ids_n = set(n.IDENTIFICACAO_NOTIFICACAO)
 
     med = ler("VigiMed_Medicamentos.csv", ["IDENTIFICACAO_NOTIFICACAO", "RELACAO_MEDICAMENTO_EVENTO", "NOME_MEDICAMENTO_WHODRUG",
-                                              "PRINCIPIOS_ATIVOS_WHODRUG"])
+                                              "PRINCIPIOS_ATIVOS_WHODRUG", "FORMA_FARMACEUTICA", "VIA_ADMINISTRACAO", "CONCENTRACAO"])
     for nome in ARQUIVOS:
         lidos = len(med) if nome == "VigiMed_Medicamentos.csv" else len(ler(nome, ["IDENTIFICACAO_NOTIFICACAO"]))
         if lidos != linhas_fisicas(nome):
@@ -168,7 +168,9 @@ def main():
     com_suspeito = set(sus.IDENTIFICACAO_NOTIFICACAO)
     drugs = sus[sus.ORIG.notna() | sus.PRINCIPIOS_ATIVOS_WHODRUG.notna()].copy()
     drugs["ORIG"] = drugs.ORIG.fillna(drugs.PRINCIPIOS_ATIVOS_WHODRUG)
-    drugs["DRUG"], drugs["VIA"] = agrupar(drugs.ORIG, drugs.PRINCIPIOS_ATIVOS_WHODRUG)
+    drugs["DRUG"], drugs["VIA"] = agrupar(
+        drugs.ORIG, drugs.PRINCIPIOS_ATIVOS_WHODRUG,
+        drugs[["FORMA_FARMACEUTICA", "VIA_ADMINISTRACAO", "CONCENTRACAO"]].fillna("").agg(" ".join, axis=1))
     identificados = set(drugs.IDENTIFICACAO_NOTIFICACAO)
 
     r, r_orig, soc_of, fallback, notif_grave = reacoes(identificados)

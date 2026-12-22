@@ -24,6 +24,8 @@ Como o grupo vem da linha, um mesmo nome comercial usado para produtos diferente
 
 O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram agrupados, quantas notificações cada um tem e por qual regra entrou.
 
+Quando a mesma marca existe em composições diferentes, a correção depende da apresentação informada: Flagyl registrado com nistatina só passa a metronidazol se a linha indicar forma oral ou injetável.
+
 ## Medidas e critérios de sinal
 
 | Medida | Fórmula | Sinal quando |
@@ -34,11 +36,13 @@ O site mostra, em cada medicamento e em cada evento, quais nomes e termos foram 
 
 Só entram medicamentos com 20 notificações ou mais e pares com 3 casos ou mais. Pares com c = 0 (o evento só aparece com aquele medicamento) ficam de fora, porque PRR e ROR não têm valor definido; na base atual são 109.
 
-O consenso (0 a 3) é o número de métodos que apontam sinal. "Concordância 3/3" significa que os três métodos apontam sinal. Continua sendo hipótese, não confirmação clínica.
+O consenso (0 a 3) é o número de métodos que apontam sinal. "Concordância 3/3" significa que os três métodos apontam sinal. Os três analisam os mesmos dados com critérios diferentes, então a concordância não equivale a três confirmações independentes. Continua sendo hipótese, não confirmação clínica.
+
+O IC025 usa a aproximação analítica publicada [5]. Em 21/12/2026, trocá-la pelo quantil numérico do modelo gama-Poisson correspondente faria mais 485 dos 61.329 pares passarem do limiar, e nenhum deixaria de passar: nesta base, a aproximação é conservadora.
 
 ## Validação
 
-Antes de confiar no método, testamos sinais já conhecidos na literatura e em bula:
+O método foi testado com sinais já conhecidos na literatura e em bula:
 
 | Medicamento | Evento | Casos | Métodos |
 |---|---|---|---|
@@ -63,8 +67,39 @@ Em 21/12/2026 comparamos os arquivos abertos de 16/12/2026 com o [painel de Farm
 | Card de total do painel | 362.444 |
 | Rastro | 363.820 (0,4% a mais) |
 | Princípios ativos em comum (painel × arquivo de medicamentos) | 3.605 |
-| Com número idêntico | 2.887 (80%) |
-| Com diferença de até 1% | 3.054 (85%) |
+| Com número idêntico | 3.265 (90,57%) |
+| Com diferença de até 1% do painel | 3.422 (94,92%) |
+| Com diferença de até 1% ou 2 notificações | 3.527 (97,84%) |
+| Divergência absoluta ponderada (soma das diferenças ÷ soma do painel) | 2.739 ÷ 421.970 = 0,65% |
+
+A comparação usa os princípios como registrados, antes dos agrupamentos do Rastro, e as notificações com medicamento suspeito e linha no arquivo de notificações, as únicas que o Rastro aproveita. Contando também os IDs que só existem no arquivo de medicamentos, seriam 2.887 (80%) idênticos e 3.054 (85%) com até 1%.
+
+A ausência do identificador mundial do caso nos arquivos abertos limita a reprodução das contagens do painel. Entre as estratégias avaliadas, preservar as notificações sem deduplicação automática produziu a maior concordância: quatro formas de juntar repetidas só com os campos abertos ficaram entre 81,61% e 86,91% de números idênticos.
+
+### Os 340 princípios com número diferente
+
+Cruzamos, notificação por notificação, os IDs de todos eles com os do painel. A diferença de cada um fecha exatamente com três parcelas: casos repetidos, casos que só o painel conta naquele princípio e notificações que só o arquivo aberto tem.
+
+| O que explica a diferença | Princípios | Soma das diferenças |
+|---|---|---|
+| Só casos com mais de uma notificação | 326 | 2.373 |
+| Casos repetidos, combinados ou não com codificação ou presença diferente entre as fontes (acima do painel) | 6 | 323 |
+| Codificação diferente entre as fontes (abaixo do painel) | 8 | 43 |
+
+- **Vacina COVID-19 (778 no arquivo, 813 no painel)**: o painel conta 41 casos que no arquivo aberto estão apenas como a vacina ChAdOx1 (AstraZeneca). Descontadas 6 repetições, restam os 35 de diferença.
+- **Infliximabe (13.162 e 12.233)**: as 929 notificações de diferença são repetições. O painel lista outros 4 IDs, de casos que já estavam na conta, e por isso a diferença entre IDs e casos dentro do painel é 933.
+- **Durvalumabe e Fluoruracila**: cada um tem uma notificação no arquivo aberto que não aparece na contagem do painel.
+
+Em uma amostra aleatória de 200 princípios com número idêntico, 194 têm exatamente as mesmas notificações. Nos outros 6, o painel lista um ID a mais, de um caso que já estava na conta. O painel é uma referência de comparação, não um padrão de verdade: ele conta casos, e o Rastro conta notificações.
+
+Para repetir a conferência:
+
+1. No painel, filtre medicamentos suspeitos e notificações enviadas ao VigiLyze, sem os ensaios clínicos da COPEC, como na visão pública.
+2. Para cada princípio, obtenha o ID da notificação e o ID mundial do caso.
+3. No arquivo aberto, separe os IDs com o mesmo princípio como suspeito e linha no arquivo de notificações.
+4. Compare os dois conjuntos. A diferença é igual às repetições nos IDs em comum, mais os IDs que só o arquivo aberto tem, menos os casos que só o painel conta.
+
+Os identificadores individuais usados na conferência não são publicados.
 
 Para dez princípios, a maioria entre os de maior diferença, cruzamos os IDs das notificações um a um:
 
@@ -88,10 +123,10 @@ Fora isso, as notificações são as mesmas: só 19 IDs aparecem no painel e nã
 ## Limitações
 
 - Notificação espontânea tem subnotificação e viés: medicamentos novos ou em evidência na mídia são mais notificados.
-- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (no Infliximabe, 13.166 notificações no painel correspondem a 12.233 casos). Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%).
+- O arquivo aberto não traz a identificação única mundial do caso, que o painel da Anvisa usa para juntar envios repetidos. Por isso o Rastro conta notificações, não casos, e fica acima do painel nos medicamentos com muitos reenvios das empresas (no Infliximabe, 13.166 notificações no painel correspondem a 12.233 casos). Não removemos duplicatas por semelhança, porque só a identificação mundial aponta o mesmo caso com segurança. A contagem informativa de notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações dá 1.014 (0,3%). Em 21/12/2026, retirá-las faria 104 dos 29.357 pares com concordância 3/3 deixarem de tê-la (0,35%). Essa medição não alcança as repetições que só a identificação mundial revela, então o efeito pode ser maior em alguns fármacos, como o infliximabe.
 - Os números não servem para calcular taxas nem comparar a segurança de medicamentos, porque não se sabe quantas pessoas usaram cada um [6].
 - O papel "suspeito" é a avaliação de quem notificou, não uma confirmação de causalidade.
-- O agrupamento confia na codificação de princípio ativo do VigiMed. Quando a notificação diz só "Prednisolona", não dá para saber se era acetato de prednisolona, e erros de codificação ainda não conhecidos continuam nos dados.
+- O agrupamento parte da codificação de princípio ativo do VigiMed. Corrigimos os erros identificados, listados na página Método. Quando a notificação diz só "Prednisolona", ela fica em Prednisolona, mesmo que o produto fosse um éster, como o acetato.
 - Fora o local de administração, termos MedDRA parecidos continuam separados.
 - Reações, gravidade e óbito vêm do `VigiMed_Reacoes.csv`, uma linha por reação. Das 338 notificações sem termo nessa tabela, 22 são aproveitadas pela lista de reações da própria notificação; nelas a gravidade e o óbito são da notificação inteira, não de cada reação. As outras ficam fora por falta de reação.
 

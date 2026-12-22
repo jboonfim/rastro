@@ -137,10 +137,18 @@ def test_marcas_brasileiras_codificadas_com_outro_farmaco():
     casos = [("Tridil", "Dicloridrato de trifluoperazina", "Nitroglicerina"), ("Exodus", "Nicotina", "Escitalopram"),
              ("Clenil", "Nitroprusseto de sódio", "Dipropionato de beclometasona"), ("Unasyn", "Sultamicilina", "Ampicilina + sulbactam"),
              ("Clopin", "Clozapina", "Clopidogrel"), ("Revange", "Mononitrato de isossorbida", "Paracetamol + tramadol"),
-             ("Flagyl", "Metronidazol|Nistatina", "Metronidazol"), ("Vancomin", "Mecobalamina", "Vancomicina")]
+             ("Vancomin", "Mecobalamina", "Vancomicina")]
     u, via = agrupar(pd.Series([c[0] for c in casos]), pd.Series([c[1] for c in casos]))
     assert list(u) == [c[2] for c in casos]
     assert set(via) == {"correção pela bula"}
+
+
+def test_flagyl_so_perde_nistatina_com_apresentacao_oral_ou_injetavel():
+    ap = ["Comprimido Oral 250mg", "Sol inj IV", "bolsa endovenoso 5 mg/mL", "  500mg/100mL", "Vaginal cream  ", "", "Creme vaginal 500mg/5g"]
+    n = len(ap)
+    u, _ = agrupar(pd.Series(["Flagyl"] * n), pd.Series(["Metronidazol|Nistatina"] * n), pd.Series(ap))
+    assert list(u[:4]) == ["Metronidazol"] * 4
+    assert set(u[4:]) == {"Metronidazol + nistatina"}
 
 
 def test_registro_certo_nao_conta_como_correcao():

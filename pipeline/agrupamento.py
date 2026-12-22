@@ -68,8 +68,10 @@ CORRECOES.update({
     "Levotiroxina": "Levotiroxina", "Iohexol": "Ioexol", "Midodrine": "Midodrina",
     "Albecet": _ANFO_CL, "Ambisom": "Anfotericina B liposomal",
 })
-# Flagyl injetável e oral; o creme com nistatina não aparece nessas notificações
+# Flagyl existe com e sem nistatina (creme vaginal): só corrige quando a apresentação informada é oral ou injetável
 CORRECOES_PAR["Flagyl", "Metronidazol|Nistatina"] = "Metronidazol"
+EXIGE_APRESENTACAO = {("Flagyl", "Metronidazol|Nistatina"): re.compile(
+    r"^(?!.*(?:vagin|creme|cream)).*(?:comprim|tablet|\boral\b|\binj|bolsa|endoven|intraven|\b[ei]v\b|500 ?mg/100 ?ml)", re.I | re.S)}
 CORRECOES_PAR["Benadryl", "Acrivastine"] = "Difenidramina"
 
 # Linha sem princípio registrado: nomes inequívocos que apontam um único produto.
@@ -253,13 +255,17 @@ def _ingles(s):
     return s.str.lower().str.contains(r"(?:ine|one|ane|ide|ate|ole|ene|in|um)\b", regex=True)
 
 
-def agrupar(nomes, principios):
+def agrupar(nomes, principios, apresentacoes=None):
     """Linha a linha: nome comercial e princípio registrado -> grupo (rótulo) e como entrou nele.
-    Prioridade: correção revisada > princípio registrado > lista de nomes inequívocos > o próprio nome."""
+    Prioridade: correção revisada > princípio registrado > lista de nomes inequívocos > o próprio nome.
+    apresentacoes: forma, via e concentração da linha, usadas nas correções de EXIGE_APRESENTACAO."""
     p = principios.fillna("").str.strip()
     tem = ~p.isin(["", "None"])
     corr = nomes.map(CORRECOES)
-    corr = corr.where(corr.notna(), pd.Series([CORRECOES_PAR.get(x) for x in zip(nomes, p)], index=nomes.index, dtype=object))
+    ap = [""] * len(nomes) if apresentacoes is None else apresentacoes.fillna("")
+    par = [CORRECOES_PAR.get(x) if x not in EXIGE_APRESENTACAO or EXIGE_APRESENTACAO[x].search(a) else None
+           for x, a in zip(zip(nomes, p), ap)]
+    corr = corr.where(corr.notna(), pd.Series(par, index=nomes.index, dtype=object))
     # onde o registro já está certo não há correção a contar
     pares = {(c, x) for c, x in zip(corr[corr.notna()], p[corr.notna()])}
     iguais = {(c, x) for c, x in pares if x not in ("", "None") and _grupo(c) == _grupo(x)}

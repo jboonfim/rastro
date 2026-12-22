@@ -140,7 +140,7 @@ function visaoGeral() {
 
   <section>
     <span class="idx">01 / Sinais</span>
-    <h2>Os 10 sinais clínicos mais fortes da base.</h2>
+    <h2>As 10 maiores desproporções clínicas da base.</h2>
     <p class="mudo">Pares com 10 casos ou mais e com concordância dos três métodos, ordenados pelo limite inferior do IC bayesiano. Ficam fora as classes de erro de uso, problemas de produto, procedimentos e circunstâncias sociais.</p>
     <div class="painel" style="margin-top:14px">${forest(d.top_sinais.slice(0, 10).map(x => ({ ...x, prr_ic: null, sinal: true, consenso: 3, rotulo: x.drug, sub: x.pt })), { link: true })}</div>
   </section>
@@ -205,14 +205,14 @@ Chart.defaults.color = CINZA;
 function heroPlot(top) {
   if (!top?.length) return '';
   const W = 420, L = 150, h = 34, H = top.length * h + 24, px = v => L + x(v) / 100 * (W - L);
-  return `<figure class="plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="PRR dos ${top.length} sinais mais fortes da base">
+  return `<figure class="plot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="As ${top.length} maiores desproporções da base, em PRR">
     <line class="eixo-1" x1="${px(1)}" x2="${px(1)}" y1="0" y2="${H - 18}"/>
     ${[1, 10, 100, 1000].map(t => `<text x="${px(t)}" y="${H - 2}" text-anchor="middle">${t}</text>`).join('')}
     ${top.map((e, i) => { const y = i * h + 14; return `
       <text class="rot" x="0" y="${y + 4}">${esc(curto(e.drug, 20))}</text>
       <line class="haste" style="--i:${i};--x0:${px(1)}px" x1="${px(1)}" x2="${px(e.prr)}" y1="${y}" y2="${y}"/>
       <circle style="--i:${i}" cx="${px(e.prr)}" cy="${y}" r="5"><title>${esc(e.drug)}: ${esc(e.pt)}, PRR ${e.prr}</title></circle>`; }).join('')}
-  </svg><figcaption>fig. 1, PRR dos sinais mais fortes, escala log</figcaption></figure>`;
+  </svg><figcaption>fig. 1, maiores desproporções (PRR), escala log</figcaption></figure>`;
 }
 
 // ---------- forest plot ----------
@@ -227,7 +227,7 @@ function forest(linhas, { link = false, ordenavel = false } = {}) {
   return `<div class="forest">
     <div class="f-cab">${ord('nome')}Evento${fimOrd}${ord('casos')}Casos${fimOrd}${ord('graves')}Graves${fimOrd}
       <div class="eixo">${ticks.map(t => `<span style="left:${x(t)}%">${t}</span>`).join('')}</div>
-      ${ord('prr')}PRR${fimOrd}${ordenavel ? `<button data-ordem="forca" class="${estado.ordem === 'forca' ? 'on' : ''}" title="Força do sinal: limite inferior do IC bayesiano (IC025)">Força</button>` : '<span>Métodos</span>'}</div>
+      ${ord('prr')}PRR${fimOrd}${ordenavel ? `<button data-ordem="forca" class="${estado.ordem === 'forca' ? 'on' : ''}" title="Ordenar por desproporção: limite inferior do IC bayesiano (IC025)">Métodos</button>` : '<span>Métodos</span>'}</div>
     ${linhas.map((e, i) => {
       const lo = e.prr_ic ? e.prr_ic[0] : e.prr, hi = e.prr_ic ? e.prr_ic[1] : e.prr;
       const cls = (e.sinal ? ' sinal' : '') + (e.consenso === 3 ? ' forte' : '');
@@ -272,10 +272,12 @@ function conciliacao(d) {
       ${v.sem_reacao ? linha('Sem reação registrada', menos(v.sem_reacao), 'ajuste') : ''}
       ${v.outro_grupo ? linha('Reatribuídas a outro grupo', menos(v.outro_grupo), 'ajuste') : ''}
       ${v.somadas ? linha(`Outras codificações do mesmo princípio`, mais(v.somadas), 'ajuste', v.outras.map(x => `${x.nome}: ${fmt(x.n)}`).join('\n') + '\nUma notificação com duas codificações aparece nas duas linhas.' + (v.n_outras > v.outras.length ? `\nMostrando ${v.outras.length} de ${v.n_outras} codificações.` : '')) : ''}
+      ${v.somadas ? v.outras.slice(0, 3).map(x => linha(esc(x.nome.replaceAll('|', ' + ')), fmt(x.n), 'detalhe')).join('') : ''}
+      ${v.somadas && v.n_outras > 3 ? linha(`e mais ${fmt(v.n_outras - 3)}`, '', 'detalhe') : ''}
       ${linha('Analisadas no Rastro', fmt(d.n_drug), 'total')}
     </tbody></table>
     <p class="mudo">Conta feita notificação por notificação, com o princípio ativo exatamente como codificado no arquivo aberto, que é o critério do
-      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. O número do painel pode ficar abaixo porque ele conta uma vez os casos com mais de uma notificação e o mesmo ID mundial, e esse ID não vem no arquivo aberto.</p>
+      <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>. ${v.somadas ? 'Para comparar com o painel, use a primeira linha: lá cada codificação aparece separada, e aqui elas são reunidas. ' : ''}O painel também conta uma vez só o caso com mais de uma notificação, por um ID mundial que não vem no arquivo aberto.</p>
   </section>`;
 }
 
@@ -298,11 +300,12 @@ async function telaMedicamento(slug) {
         <p class="mudo">Uma notificação que cita dois desses nomes conta uma vez para ${esc(d.drug)}, por isso a soma pode passar de ${fmt(d.n_drug)}. <a href="#/metodo">Como agrupamos</a>.</p>
       </details>` : ''}
       <p class="resumo">${fortes.length
-        ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os mais fortes: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
+        ? `Em ${fmt(d.n_drug)} notificações, <b>${fortes.length} eventos</b> aparecem mais do que o esperado pelos três métodos. Os de maior desproporção: ${top.map(e => `<b>${esc(e.pt.toLowerCase())}</b> (${e.n} casos)`).join(', ')}.`
         : `Em ${fmt(d.n_drug)} notificações, nenhum evento clínico tem concordância dos três métodos (fora erros de uso e de produto).${sinais.length ? ` ${sinais.length} passam no critério de Evans.` : ''}`}</p>
       ${d.vigimed ? conciliacao(d) : ''}
     </div>
   </div>
+  <p class="aviso-paciente"><b>Não interrompa nem altere seu tratamento com base nestes números.</b> As notificações não mostram a probabilidade de você ter uma reação, e óbito relatado não significa óbito causado pelo medicamento. Em caso de dúvida, converse com um profissional de saúde.</p>
   <div class="kpis">
     <div><b data-contar="${d.n_drug}">0</b><span>notificações citam o fármaco</span></div>
     <div><b data-contar="${ev.length}">0</b><span>tipos de evento analisados</span></div>
@@ -364,7 +367,7 @@ function filtrados() {
     (estado.filtro === 'todos' || (estado.filtro === 'sinais' ? e.consenso >= 1 : e.consenso === 3)) &&
     (!estado.ruido || !RUIDO.test(e.soc)) &&
     (!estado.soc || e.soc === estado.soc) && (!q || e.pt.toLowerCase().includes(q)));
-  const NOTA_ORDEM = { graves: 'casos graves', forca: 'força do sinal (IC025)', prr: 'PRR', casos: 'número de casos', nome: 'nome do evento' };
+  const NOTA_ORDEM = { graves: 'casos graves', forca: 'desproporção (IC025)', prr: 'PRR', casos: 'número de casos', nome: 'nome do evento' };
   const nota = $('#leg-nota');
   if (nota) nota.innerHTML = `Ordenado por <b>${NOTA_ORDEM[estado.ordem]}</b>. Clique no cabeçalho da tabela para mudar a ordem, e num evento para ver o relatório completo.`;
   const ord = { forca: (a, b) => b.ic025 - a.ic025, prr: (a, b) => b.prr - a.prr, graves: (a, b) => b.grave - a.grave || b.ic025 - a.ic025, casos: (a, b) => b.n - a.n, nome: (a, b) => a.pt.localeCompare(b.pt, 'pt') }[estado.ordem];
@@ -494,10 +497,10 @@ function abrirRelatorio(pt) {
       ${calculos(a, b, c, dd, e, d.N)}</div>
 
     <div class="rel-sec"><h3>Gravidade</h3>
-      <p>${fmt(e.grave)} dos ${fmt(a)} casos (${pct(e.grave, a)}) foram classificados como graves${e.fatal ? ` e <b>${fmt(e.fatal)}</b> tiveram desfecho fatal` : ''}.</p></div>
+      <p>${fmt(e.grave)} dos ${fmt(a)} casos (${pct(e.grave, a)}) foram classificados como graves${e.fatal ? ` e <b>${fmt(e.fatal)}</b> tiveram desfecho fatal` : ''}.${e.fatal ? ' O óbito foi relatado na notificação; isso não significa que o medicamento o causou.' : ''}</p></div>
 
     ${anos.length > 1 ? `<div class="rel-sec"><h3>Casos por ano</h3><div style="height:200px"><canvas id="r-anos"></canvas></div>
-      <p class="mudo">Barras: casos deste evento. Linha: todas as notificações de ${esc(d.drug)}. As duas linhas contam notificações, não uso: sem dados de consumo, não dá para saber se uma queda vem de menos uso ou de menos notificação.</p></div>` : ''}
+      <p class="mudo">Barras: casos deste evento. Linha: todas as notificações de ${esc(d.drug)}. As duas linhas contam notificações, não uso: uma queda pode vir de menos uso ou de menos notificação.</p></div>` : ''}
 
     <div class="rel-sec"><h3>Avaliação</h3><p>${avaliacao}</p></div>
 
@@ -536,8 +539,8 @@ veu.onclick = () => fecharGaveta();
 function telaValidacao() {
   const v = IDX.validacao;
   const achou = v.filter(x => x.consenso === 3).length;
-  return `<span class="idx">Validação</span><h1>O método encontra o que já se sabe?</h1>
-    <p class="lead">Antes de confiar no método, testamos se ele encontra associações já estabelecidas na literatura e nas bulas. ${achou} de ${v.length} têm concordância dos três métodos.</p>
+  return `<span class="idx">Validação</span><h1>O método encontra o que já se sabe.</h1>
+    <p class="lead">Testamos o Rastro com associações já estabelecidas na literatura e nas bulas. ${achou} de ${v.length} têm concordância dos três métodos.</p>
     <section class="painel" style="margin-top:28px;overflow-x:auto">
       <table class="val"><thead><tr><th>Fármaco</th><th>Evento esperado</th><th>Referência</th><th class="n">Casos</th><th class="n">PRR</th><th class="n">IC025</th><th>Métodos</th></tr></thead>
       <tbody>${v.map(x => `<tr>
@@ -547,7 +550,12 @@ function telaValidacao() {
     </section>
     <section class="metodo">
       <h2>Conferido a cada geração dos dados</h2>
-      <p>Esta tabela é recalculada sempre que os dados são gerados de novo. Um teste automatizado do projeto confere que estes sinais continuam aparecendo, mas ele é executado à mão, não a cada publicação.</p>
+      <p>Esta tabela é recalculada sempre que os dados são gerados de novo, e um teste automatizado do projeto confere se estes sinais continuam aparecendo.</p>
+    </section>
+    <section class="metodo">
+      <h2>Comparado com o painel da Anvisa</h2>
+      <p>Em 21/12/2026, comparamos 3.605 princípios ativos, como registrados no arquivo aberto, com o <a href="${PAINEL_ANVISA}" target="_blank" rel="noopener">painel da Anvisa ↗</a>: 3.265 (90,57%) têm número idêntico e 3.527 (97,84%) têm diferença de até 1% ou 2 notificações. A comparação é feita antes dos agrupamentos do Rastro, e a divergência absoluta ponderada é de 0,65%.</p>
+      <p>Cruzamos as notificações dos 340 princípios com número diferente. Em 326, a diferença vem inteiramente de casos com mais de uma notificação, que o painel conta uma vez por uma identificação mundial ausente do arquivo aberto. Nos outros 14, há também notificações com princípio ativo diferente entre as duas fontes ou que não aparecem na contagem do painel.</p>
     </section>`;
 }
 
@@ -603,14 +611,16 @@ function telaMetodo() {
         <details class="agrupados"><summary>Ver as ${IDX.correcoes.length} correções de codificação</summary>
           <table class="val"><thead><tr><th>Nome na notificação</th><th>Registrado no VigiMed</th><th>Usado no Rastro</th><th class="n">Notificações</th></tr></thead>
           <tbody>${IDX.correcoes.map(x => `<tr><td>${esc(x.nome)}</td><td class="mudo">${esc(x.registrado.replaceAll('|', ' + '))}</td><td>${esc(x.corrigido)}</td><td class="n">${fmt(x.n)}</td></tr>`).join('')}</tbody></table></details>
-        <p><b>Local de administração (agrupamento analítico).</b> Termos que só mudam o nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo grupo do MedDRA e foram somados como "no local de administração", para triagem de reações locais. Os termos originais continuam visíveis em cada relatório. Infusão, punção e incisão ficam separados.</p></section>
+        <p><b>Local de administração (agrupamento analítico).</b> Termos que só mudam o nome do local (dor no local de aplicação, de injeção ou de vacinação) pertencem ao mesmo grupo do MedDRA e foram somados como "no local de administração", para triagem de reações locais. Os termos originais continuam visíveis em cada relatório. Infusão, punção e incisão ficam separados.</p>
+        <p><b>Gravidade e óbito.</b> Vêm da tabela de reações do VigiMed, reação por reação. Em ${fmt(IDX.exclusoes.aproveitadas_pela_notificacao)} notificações sem termo nessa tabela, usamos a lista de reações e a gravidade da própria notificação.</p></section>
 
       <section id="tabela"><span class="idx">02 / Tabela 2×2</span><h2>A tabela 2×2</h2>
         <p>Para cada par fármaco × evento, contamos as notificações em quatro grupos.${cit(3)}</p>
         <table class="t22"><thead><tr><th></th><th>Com o evento</th><th>Sem o evento</th></tr></thead>
           <tbody><tr><th>Com o fármaco</th><td class="c"><b>a</b></td><td><b>b</b></td></tr>
           <tr><th>Sem o fármaco</th><td><b>c</b></td><td><b>d</b></td></tr></tbody></table>
-        <p>Se o fármaco não tivesse relação com o evento, a proporção a / (a + b) seria parecida com c / (c + d). As três medidas abaixo são formas diferentes de medir o quanto ela foge disso.</p></section>
+        <p>Se o fármaco não tivesse relação com o evento, a proporção a / (a + b) seria parecida com c / (c + d). As três medidas abaixo são formas diferentes de medir o quanto ela foge disso.</p>
+        <p><b>Mínimo para entrar.</b> Analisamos fármacos com 20 notificações ou mais e pares com 3 casos ou mais. Outros ${fmt(IDX.pares_sem_comparacao)} pares ficam de fora porque o evento só aparece com aquele fármaco (c = 0), e sem comparação o PRR e o ROR não têm valor definido.</p></section>
 
       <section id="medidas"><span class="idx">03 / Medidas</span><h2>As três medidas</h2>
         <div class="medidas">
@@ -635,16 +645,16 @@ function telaMetodo() {
           <li><span class="consenso"><i class="s"></i><i></i><i></i></span><div><b>Sinal fraco</b><br>Um ou dois dos três métodos indicam desproporção.</div></li>
           <li><span class="consenso"><i></i><i></i><i></i></span><div><b>Sem sinal</b><br>Nenhum dos três métodos indica que o evento aparece mais do que o esperado.</div></li>
         </ul>
-        <p>Comparar os métodos lado a lado mostra que eles concordam na maior parte dos sinais e divergem justamente quando há poucos casos.${cit(3)}</p></section>
+        <p>Comparar os métodos lado a lado mostra que eles concordam na maior parte dos sinais e divergem justamente quando há poucos casos.${cit(3)} Os três analisam os mesmos dados com critérios estatísticos diferentes: a concordância não equivale a três confirmações independentes nem comprova que o medicamento causou o evento.</p></section>
 
       <section id="limites"><span class="idx">05 / Limitações</span><h2>Limitações</h2>
         <ul class="lista">
           <li>Notificação espontânea tem subnotificação: a maioria dos eventos nunca é notificada.</li>
-          <li>Medicamentos novos ou em evidência na mídia são mais notificados, o que infla o sinal.</li>
+          <li>Medicamentos novos ou em evidência na mídia tendem a ser mais notificados, o que pode aumentar o sinal.</li>
           <li>Só entram medicamentos marcados como suspeitos por quem notificou. Essa marcação é uma avaliação do notificador, não uma confirmação de causalidade.</li>
           <li>Fora o local de administração, termos parecidos do MedDRA continuam separados. Por exemplo, neutropenia e agranulocitose.</li>
-          <li>O agrupamento confia na codificação do VigiMed. Erros de codificação que não conhecemos continuam nos dados.</li>
-          <li>Em consultas ao painel da Anvisa, encontramos casos com mais de uma notificação e o mesmo ID mundial contados uma vez. Esse ID não vem no arquivo aberto, então o Rastro conta notificações e pode ficar acima do painel, como no Infliximabe. Não removemos duplicatas por semelhança, porque não há como provar que duas notificações são o mesmo caso. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base).</li>
+          <li>O agrupamento parte da codificação do VigiMed. Corrigimos os erros identificados, listados em Os dados.</li>
+          <li>Em consultas ao painel da Anvisa, encontramos casos com mais de uma notificação e o mesmo ID mundial contados uma vez. Esse ID não vem no arquivo aberto, então o Rastro conta notificações e pode ficar acima do painel, como no Infliximabe. Não removemos duplicatas por semelhança, porque só o ID mundial identifica o mesmo caso com segurança. Notificações idênticas em UF, sexo, nascimento, início do evento, medicamentos e reações somam ${fmt(IDX.duplicatas_possiveis)} (${(100 * IDX.duplicatas_possiveis / IDX.N).toFixed(1).replace('.', ',')}% da base). Em 21/12/2026, medimos o efeito: sem elas, 104 dos 29.357 pares com concordância 3/3 deixariam de tê-la (0,35%). O efeito das repetições que só o ID mundial revela pode ser maior em alguns fármacos.</li>
           <li>Os números não servem para calcular taxas nem comparar a segurança de fármacos, porque não se sabe quantas pessoas usaram cada um.${cit(6)}</li>
           <li>Um sinal estatístico é uma hipótese a investigar. Não prova causalidade e não substitui a avaliação da Anvisa.</li>
         </ul></section>
